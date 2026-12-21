@@ -190,12 +190,12 @@ const ANIMS = {
   armCircles: { dur: 4.5, fn: u => { const a = (u < 0.5 ? u * 2 : 2 - u * 2) * 360;
       return { ll: ft(146), rl: ft(154), la: [a, a], ra: [a, a] }; } },
   bandPullApart: { dur: 2, frames: [
-      { sw: 17, hw: 8, la: [-90, -90], ra: [90, 90], las: [0.3, 0.3], ras: [0.3, 0.3] },
-      { sw: 17, hw: 8, la: [-90, -90], ra: [90, 90] }],
-    props(g, j) { g.A(...j.la[2], ...j.ra[2], 4); } },
+      { sw: 17, hw: 8, la: [-80, -84], ra: [80, 84], las: [0.32, 0.32], ras: [0.32, 0.32] },
+      { sw: 17, hw: 8, la: [-84, -88], ra: [84, 88] }],
+    fg(g, j) { g.A(...j.la[2], ...j.ra[2], 4); } },
   doorwayOpener: { dur: 2.2, frames: [doorStep(150, true), doorStep(186, true)],
     props(g) { g.L(174, 28, 174, 210, 5); } },
-  scapPushUp: { dur: 1.8, frames: [{ ...plank(A0), bend: -5 }, { ...plank(A0 - 3.5), bend: 5 }] },
+  scapPushUp: { dur: 1.8, frames: [{ ...plank(A0), bend: -6 }, { ...plank(A0 + 0.6), bend: 8 }] },
   pushUp: { dur: 3.4, frames: [plank(A0), plank(6)] },
   doorwayChest: { dur: 5, hold: 1, frames: [doorStep(156, false), doorStep(186, false)],
     props(g) { g.L(174, 28, 174, 210, 5); } },
@@ -259,20 +259,21 @@ const ANIMS = {
       { x: 174, y: 146, t: 162, ll: ft(138), rl: ft(186), la: hd(220, 100), ra: hd(220, 100) }],
     props(g) { g.L(225, 20, 225, 210, 7); } },
   figure4: { dur: 5, hold: 1, frames: [
-      { ...lying(198), ll: [150, 85], rl: ft(150, 165), la: [88, 90], ra: [88, 90] },
-      { ...lying(198), ll: [166, 100], rl: ft(140, 161), la: [88, 90], ra: [88, 90] }] },
+      { ...lying(198), ll: [150, 85], rl: ft(150, 165), la: hd(132, 182), ra: hd(132, 182) },
+      { ...lying(198), ll: [166, 100], rl: ft(140, 161), la: hd(126, 178), ra: hd(126, 178) }] },
   // ----- main lifts -----
   benchPress: { dur: 3, frames: [
-      { x: 140, y: 166, t: -90, ll: ft(170), rl: ft(170), la: hd(88, 114), ra: hd(88, 114) },
-      { x: 140, y: 166, t: -90, ll: ft(170), rl: ft(170), la: hd(92, 148), ra: hd(92, 148) }],
+      { x: 140, y: 166, t: -90, ll: ft(170), rl: ft(170), la: hd(96, 113), ra: hd(96, 113) },
+      { x: 140, y: 166, t: -90, ll: ft(170), rl: ft(170), la: hd(108, 155), ra: hd(108, 155) }],
     props(g, j) { g.L(62, 175, 152, 175, 6); g.L(72, 175, 72, 210, 4); g.L(142, 175, 142, 210, 4); g.P(...j.ra[2], 13); } },
   ohp: { dur: 3, frames: [
-      { ll: ft(150), rl: ft(150), la: hd(166, 88), ra: hd(166, 88) },
-      { ll: ft(150), rl: ft(150), la: hd(152, 32), ra: hd(152, 32) }],
+      { ll: ft(150), rl: ft(150), la: [22, 174], ra: [22, 174], las: [0.6, 1], ras: [0.6, 1] },
+      { ll: ft(150), rl: ft(150), la: [95, 178], ra: [95, 178], las: [0.45, 1], ras: [0.45, 1] },
+      { ll: ft(150), rl: ft(150), la: [176, 182], ra: [176, 182] }],
     props(g, j) { g.P(...j.ra[2], 12); } },
   inclinePress: { dur: 3, frames: [
-      { x: 150, y: 176, t: 215, ll: ft(190), rl: ft(190), la: hd(134, 124), ra: hd(134, 124) },
-      { x: 150, y: 176, t: 215, ll: ft(190), rl: ft(190), la: hd(126, 82), ra: hd(126, 82) }],
+      { x: 150, y: 176, t: 215, ll: ft(190), rl: ft(190), la: hd(142, 138), ra: hd(142, 138) },
+      { x: 150, y: 176, t: 215, ll: ft(190), rl: ft(190), la: hd(132, 82), ra: hd(132, 82) }],
     props(g, j) { g.L(146, 185, 108, 131, 6); g.L(146, 185, 176, 185, 6); g.L(162, 185, 162, 210, 4); g.L(120, 150, 120, 210, 4); g.D(...j.ra[2]); } },
   lateralRaise: { dur: 2.8, frames: [
       { sw: 17, hw: 8, la: [-8, -12], ra: [8, 12] },
@@ -295,10 +296,10 @@ const ANIMS = {
       { x: 150, y: 178, t: 186, ll: ft(210, 186), rl: ft(210, 186), la: hd(164, 148), ra: hd(164, 148) }],
     props(g, j) { g.L(125, 188, 175, 188, 6); g.L(135, 188, 135, 210, 4); g.L(165, 188, 165, 210, 4);
       g.L(212, 176, 220, 196, 5); g.L(262, 120, 262, 210, 5); g.A(...j.ra[2], 262, 150, 2); } },
-  facePull: { dur: 2.8, frames: [
-      { ll: ft(144), rl: ft(156), la: hd(200, 82, 1), ra: hd(200, 82, 1) },
-      { ll: ft(144), rl: ft(156), la: hd(170, 74, 1), ra: hd(170, 74, 1) }],
-    props(g, j) { g.L(238, 20, 238, 210, 5); g.A(...j.ra[2], 236, 66, 2); } },
+  facePull: { dur: 3, frames: [
+      { t: 180, ll: ft(144), rl: ft(158), la: [96, 96], ra: [96, 96] },
+      { t: 184, ll: ft(144), rl: ft(158), la: [102, 126], ra: [102, 126], las: [-0.68, 1], ras: [-0.68, 1] }],
+    props(g, j) { g.L(240, 20, 240, 210, 5); g.L(240, 72, 232, 72, 5); g.A(232, 72, ...j.ra[2], 2); } },
   curl: { dur: 2.6, frames: [
       { ll: ft(150), rl: ft(150), la: [3, 8], ra: [3, 8] },
       { ll: ft(150), rl: ft(150), la: [3, 150], ra: [3, 150] }],
@@ -326,12 +327,13 @@ const ANIMS = {
     props(g, j) { g.L(198, 98, 198, 210, 4); g.F(...j.rl[2], 168, 208); } },
   // ----- B-day lifts -----
   dbShoulderPress: { dur: 3, frames: [
-      { ll: ft(150), rl: ft(150), la: hd(166, 88), ra: hd(166, 88) },
-      { ll: ft(150), rl: ft(150), la: hd(152, 32), ra: hd(152, 32) }],
+      { ll: ft(150), rl: ft(150), la: [22, 174], ra: [22, 174], las: [0.6, 1], ras: [0.6, 1] },
+      { ll: ft(150), rl: ft(150), la: [95, 178], ra: [95, 178], las: [0.45, 1], ras: [0.45, 1] },
+      { ll: ft(150), rl: ft(150), la: [176, 182], ra: [176, 182] }],
     props(g, j) { g.D(...j.ra[2]); } },
   dbBench: { dur: 3, frames: [
-      { x: 140, y: 166, t: -90, ll: ft(170), rl: ft(170), la: hd(88, 114), ra: hd(88, 114) },
-      { x: 140, y: 166, t: -90, ll: ft(170), rl: ft(170), la: hd(92, 148), ra: hd(92, 148) }],
+      { x: 140, y: 166, t: -90, ll: ft(170), rl: ft(170), la: hd(96, 113), ra: hd(96, 113) },
+      { x: 140, y: 166, t: -90, ll: ft(170), rl: ft(170), la: hd(108, 155), ra: hd(108, 155) }],
     props(g, j) { g.L(62, 175, 152, 175, 6); g.L(72, 175, 72, 210, 4); g.L(142, 175, 142, 210, 4); g.D(...j.ra[2]); } },
   dips: { dur: 3, frames: [
       { x: 141, y: 117, t: 170, la: hd(150, 120), ra: hd(150, 120), ll: [-5, -70], rl: [-5, -70] },
@@ -346,9 +348,9 @@ const ANIMS = {
       { ll: ft(150), rl: ft(150), la: [172, 262], ra: [172, 262] }],
     props(g, j) { g.D(...j.ra[2]); } },
   pullUp: { dur: 3.2, frames: [
-      { x: 150, y: 122, sw: 17, hw: 8, la: hd(128, 16, 1), ra: hd(172, 16, -1) },
-      { x: 150, y: 92, sw: 17, hw: 8, la: hd(128, 16, 1), ra: hd(172, 16, -1) }],
-    props(g) { g.L(96, 16, 204, 16, 5); g.L(98, 16, 98, 210, 4); g.L(202, 16, 202, 210, 4); } },
+      { x: 150, y: 134, sw: 17, hw: 8, ls: [0.95, 0.95], la: hd(128, 30, 1), ra: hd(172, 30, -1) },
+      { x: 150, y: 84, sw: 17, hw: 8, ls: [0.95, 0.95], la: hd(128, 30, 1), ra: hd(172, 30, -1) }],
+    props(g) { g.L(96, 30, 204, 30, 5); g.L(98, 30, 98, 210, 4); g.L(202, 30, 202, 210, 4); } },
   dbRow: { dur: 2.6, frames: [
       { x: 135, y: 150, t: 115, h: 130, ll: ft(150), rl: ft(150), la: hd(196, 168), ra: hd(182, 180) },
       { x: 135, y: 150, t: 115, h: 130, ll: ft(150), rl: ft(150), la: hd(196, 168), ra: hd(170, 148) }],
@@ -358,8 +360,8 @@ const ANIMS = {
       { t: 170, ll: ft(150), rl: ft(150), la: [20, 20], ra: [20, 20] }],
     props(g, j) { g.L(232, 20, 232, 210, 5); g.L(232, 24, 220, 24, 5); g.A(222, 26, ...j.ra[2], 2); } },
   rearDeltFly: { dur: 2.6, frames: [
-      { sw: 17, hw: 8, la: [-90, -90], ra: [90, 90], las: [0.3, 0.3], ras: [0.3, 0.3] },
-      { sw: 17, hw: 8, la: [-90, -90], ra: [90, 90] }],
+      { x: 132, y: 146, t: 112, h: 128, ll: ft(150), rl: ft(150), la: [6, 16], ra: [6, 16] },
+      { x: 132, y: 146, t: 112, h: 128, ll: ft(150), rl: ft(150), la: [-102, -114], ra: [-102, -114], las: [0.85, 0.85], ras: [0.85, 0.85] }],
     props(g, j) { g.D(...j.la[2]); g.D(...j.ra[2]); } },
   deadlift: { dur: 3.6, frames: [
       { x: 150, y: 137, ll: ft(150), rl: ft(150) },
@@ -379,13 +381,13 @@ const ANIMS = {
     props(g, j) { g.L(58, 170, 98, 170, 6); g.L(66, 170, 66, 210, 4); g.L(92, 170, 92, 210, 4); g.P(j.hip[0] + 4, j.hip[1] - 8, 12); } },
   // ----- extra lifts for the full plan -----
   smithBench: { dur: 3, frames: [
-      { x: 140, y: 166, t: -90, ll: ft(170), rl: ft(170), la: hd(90, 114), ra: hd(90, 114) },
-      { x: 140, y: 166, t: -90, ll: ft(170), rl: ft(170), la: hd(90, 148), ra: hd(90, 148) }],
-    props(g, j) { g.L(90, 24, 90, 210, 2); g.L(62, 175, 152, 175, 6); g.L(72, 175, 72, 210, 4); g.L(142, 175, 142, 210, 4); g.P(...j.ra[2], 13); } },
+      { x: 140, y: 166, t: -90, ll: ft(170), rl: ft(170), la: hd(106, 116), ra: hd(106, 116) },
+      { x: 140, y: 166, t: -90, ll: ft(170), rl: ft(170), la: hd(106, 155), ra: hd(106, 155) }],
+    props(g, j) { g.L(106, 24, 106, 210, 2); g.L(62, 175, 152, 175, 6); g.L(72, 175, 72, 210, 4); g.L(142, 175, 142, 210, 4); g.P(...j.ra[2], 13); } },
   inclineSmith: { dur: 3, frames: [
-      { x: 150, y: 176, t: 215, ll: ft(190), rl: ft(190), la: hd(130, 124), ra: hd(130, 124) },
-      { x: 150, y: 176, t: 215, ll: ft(190), rl: ft(190), la: hd(130, 82), ra: hd(130, 82) }],
-    props(g, j) { g.L(130, 24, 130, 210, 2); g.L(146, 185, 108, 131, 6); g.L(146, 185, 176, 185, 6); g.L(162, 185, 162, 210, 4); g.L(120, 150, 120, 210, 4); g.P(...j.ra[2], 13); } },
+      { x: 150, y: 176, t: 215, ll: ft(190), rl: ft(190), la: hd(140, 138), ra: hd(140, 138) },
+      { x: 150, y: 176, t: 215, ll: ft(190), rl: ft(190), la: hd(140, 84), ra: hd(140, 84) }],
+    props(g, j) { g.L(140, 24, 140, 210, 2); g.L(146, 185, 108, 131, 6); g.L(146, 185, 176, 185, 6); g.L(162, 185, 162, 210, 4); g.L(120, 150, 120, 210, 4); g.P(...j.ra[2], 13); } },
   benchDips: { dur: 2.8, frames: [
       { x: 122, y: 158, t: 182, ll: ft(172), rl: ft(172), la: hd(118, 160), ra: hd(118, 160) },
       { x: 124, y: 184, t: 182, ll: ft(172), rl: ft(172), la: hd(118, 160), ra: hd(118, 160) }],
@@ -402,13 +404,14 @@ const ANIMS = {
       { ...lying(198), ll: [88, 89], rl: [88, 89], la: [88, 90], ra: [88, 90] },
       { ...lying(198), ll: [174, 178], rl: [174, 178], la: [88, 90], ra: [88, 90] }] },
   closePulldown: { dur: 3, frames: [
-      { x: 150, y: 150, sw: 17, hw: 8, ls: [0.25, 1], la: hd(143, 50, -1), ra: hd(157, 50, 1) },
-      { x: 150, y: 150, sw: 17, hw: 8, ls: [0.25, 1], la: hd(143, 104, -1), ra: hd(157, 104, 1) }],
+      { x: 150, y: 150, sw: 17, hw: 8, ls: [0.25, 1], la: [-176, 159], ra: [176, -159], las: [0.95, 0.98], ras: [0.95, 0.98] },
+      { x: 150, y: 150, sw: 17, hw: 8, ls: [0.25, 1], la: [-100, 146], ra: [100, -146], las: [0.42, 0.95], ras: [0.42, 0.95] },
+      { x: 150, y: 150, sw: 17, hw: 8, ls: [0.25, 1], la: [-22, 144], ra: [22, -144], las: [0.85, 0.98], ras: [0.85, 0.98] }],
     props(g, j) { const y = j.la[2][1]; g.A(150, y, 150, 8, 2); g.L(137, y, 163, y, 5); g.L(126, 159, 174, 159, 6); } },
-  invertedRow: { dur: 2.8, frames: [[126, 184], [137.4, 150]].map(([nx, ny]) => {
-      const ux = (nx - 248) / 124, uy = (ny - 206) / 124;
-      return { x: 248 + 72 * ux, y: 206 + 72 * uy, t: Math.atan2(ux, uy) / D, ll: ft(248, 206), rl: ft(248, 206), la: hd(140, 132), ra: hd(140, 132) }; }),
-    props(g) { g.L(140, 24, 140, 210, 2); g.P(140, 132, 9); } },
+  invertedRow: { dur: 2.8, frames: [12, 29].map(a => {
+      const ux = -Math.cos(a * D), uy = -Math.sin(a * D);
+      return { x: 248 + 72 * ux, y: 206 + 72 * uy, t: Math.atan2(ux, uy) / D, ll: ft(248, 206), rl: ft(248, 206), la: hd(158, 138), ra: hd(158, 138) }; }),
+    props(g) { g.L(158, 24, 158, 210, 2); g.P(158, 138, 9); } },
   inclineCurl: { dur: 2.8, frames: [
       { x: 150, y: 176, t: 215, ll: ft(190), rl: ft(190), la: [-5, 5], ra: [-5, 5] },
       { x: 150, y: 176, t: 215, ll: ft(190), rl: ft(190), la: [-5, 150], ra: [-5, 150] }],
@@ -433,6 +436,10 @@ const ANIMS = {
       { x: 114, y: 171, ll: ft(150), rl: ft(150), la: [4, 8], ra: [4, 8] },
       { x: 114, y: 173, ll: ft(150), rl: ft(150), la: [4, 8], ra: [4, 8] }],
     props(g) { g.L(104, 20, 104, 210, 7); } },
+  smithSquat: { dur: 3.6, frames: [
+      { x: 148, y: 137, ll: ft(156), rl: ft(156), la: hd(155, 87), ra: hd(155, 87) },
+      { x: 123.6, y: 178, t: 152, h: 168, ll: ft(156), rl: ft(156), la: hd(156, 134), ra: hd(156, 134) }],
+    props(g, j) { g.L(148, 24, 148, 210, 2); g.P(148, j.neck[1] + 2, 13); } },
 };
 
 // ---------- Content ----------
@@ -514,7 +521,7 @@ const DAYS = [
       ['Bodyweight squat', '10', 'Slow and deep.', 'squat'],
     ],
     main: { A: [
-      ['Smith squat', '4 × 8–10', 'Bar on upper back, sit down between your hips, knees track over toes.', 'barSquat'],
+      ['Smith squat', '4 × 8–10', 'Bar on upper back, sit down between your hips, knees track over toes.', 'smithSquat'],
       ['Dumbbell Romanian deadlift', '3 × 10', 'Push hips back with a flat back and soft knees, dumbbells close to your legs.', 'dbRdl'],
       ['Leg extension', '3 × 12', 'Straighten your knees, pause at the top, lower slowly.', 'legExtension'],
       ['Ball hamstring curl', '3 × 12', 'Heels on the ball, hips up. Roll the ball toward you, then back out.', 'ballCurl'],
@@ -560,14 +567,15 @@ function render(cv, an, u, accent) {
   const line = (x1, y1, x2, y2, col, lw) => { c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); };
   line(14, 212, 286, 212, COL.line, 2);
   const j = solve(poseAt(an, u));
-  if (an.props) an.props({
+  const G = {
     L: (x1, y1, x2, y2, lw = 3) => line(x1, y1, x2, y2, COL.prop, lw),
     A: (x1, y1, x2, y2, lw = 3) => line(x1, y1, x2, y2, accent, lw),
     F: (x1, y1, x2, y2) => line(x1, y1, x2, y2, COL.fig, 6),
     D: (x, y) => { c.fillStyle = accent; c.beginPath(); c.arc(x, y, 6, 0, 6.3); c.fill(); },
     P: (x, y, r) => { c.strokeStyle = accent; c.lineWidth = 4; c.beginPath(); c.arc(x, y, r, 0, 6.3); c.stroke(); c.fillStyle = accent; c.beginPath(); c.arc(x, y, 3, 0, 6.3); c.fill(); },
     C: (x, y, r, lw = 4) => { c.strokeStyle = COL.prop; c.lineWidth = lw; c.beginPath(); c.arc(x, y, r, 0, 6.3); c.stroke(); },
-  }, j);
+  };
+  if (an.props) an.props(G, j);
   const front = j.p.sw > 0, far = front ? COL.fig : COL['fig-far'];
   const limb = (l, col) => { c.strokeStyle = col; c.lineWidth = 6.5; c.beginPath(); c.moveTo(...l[0]); c.lineTo(...l[1]); c.lineTo(...l[2]); c.stroke(); };
   limb(j.ll, far); limb(j.la, far);
@@ -577,6 +585,7 @@ function render(cv, an, u, accent) {
   c.fillStyle = COL.fig; c.beginPath(); c.arc(j.head[0], j.head[1], HEAD, 0, 6.3); c.fill();
   limb(j.rl, COL.fig); limb(j.ra, COL.fig);
   if (j.p.hd != null) { const tip = pt(j.ra[2], j.p.hd, 11); line(...j.ra[2], ...tip, COL.fig, 5); }
+  if (an.fg) an.fg(G, j);
 }
 
 // ---------- Page ----------
