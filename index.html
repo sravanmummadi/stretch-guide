@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stretch Guide</title>
+<style>
+  :root {
+    --bg: #101317; --panel: #191e25; --stage: #13171d; --line: #2a313b;
+    --text: #e9edf2; --muted: #98a3b2;
+    --fig: #f2f5f9; --fig-far: #6c7786; --prop: #46505e;
+    --pre: #ff8a3d; --post: #4db5ff;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f4f5f7; --panel: #ffffff; --stage: #eef1f5; --line: #dde2e9;
+      --text: #171b21; --muted: #5d6877;
+      --fig: #1c2330; --fig-far: #9aa5b4; --prop: #b9c1cd;
+      --pre: #e0661a; --post: #1b7fd1;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  header { padding: 28px 20px 8px; max-width: 1100px; margin: 0 auto; }
+  h1 { margin: 0 0 4px; font-size: 28px; letter-spacing: -0.02em; }
+  header p { margin: 0; color: var(--muted); }
+  nav {
+    position: sticky; top: 0; z-index: 5; background: var(--bg);
+    border-bottom: 1px solid var(--line);
+  }
+  .tabs { display: flex; gap: 8px; max-width: 1100px; margin: 0 auto; padding: 12px 20px; }
+  .tabs button {
+    flex: 1; max-width: 180px; padding: 10px 14px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--panel); color: var(--text);
+    font: inherit; font-weight: 600; cursor: pointer;
+  }
+  .tabs button[aria-selected="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+  main { max-width: 1100px; margin: 0 auto; padding: 8px 20px 40px; }
+  section h2 { font-size: 19px; margin: 26px 0 2px; display: flex; align-items: baseline; gap: 10px; }
+  section h2 small { font-size: 14px; font-weight: 500; color: var(--muted); }
+  .pre h2 span { color: var(--pre); }
+  .post h2 span { color: var(--post); }
+  .hint { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+    overflow: hidden; display: flex; flex-direction: column;
+  }
+  .card canvas { display: block; width: 100%; aspect-ratio: 300 / 230; background: var(--stage); }
+  .body { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+  .top { display: flex; align-items: baseline; gap: 8px; }
+  .num { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .name { font-weight: 650; flex: 1; }
+  .dose {
+    font-size: 13px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap;
+  }
+  .pre .dose { color: var(--pre); background: color-mix(in srgb, var(--pre) 14%, transparent); }
+  .post .dose { color: var(--post); background: color-mix(in srgb, var(--post) 14%, transparent); }
+  .cue { margin: 0; color: var(--muted); font-size: 14px; flex: 1; }
+  .timer {
+    align-self: flex-start; margin-top: 4px; padding: 7px 12px; border-radius: 8px;
+    border: 1px solid var(--post); background: transparent; color: var(--post);
+    font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+    font-variant-numeric: tabular-nums;
+  }
+  .timer.on { background: var(--post); color: var(--bg); }
+  .rules {
+    margin-top: 34px; padding: 16px 18px; border: 1px solid var(--line);
+    border-radius: 14px; background: var(--panel);
+  }
+  .rules h2 { margin: 0 0 8px; font-size: 17px; }
+  .rules ul { margin: 0; padding-left: 20px; color: var(--muted); }
+  .rules b { color: var(--text); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Stretch Guide</h1>
+  <p>Dynamic warm-ups before you lift, 30-second static holds after.</p>
+</header>
+<nav><div class="tabs" role="tablist" id="tabs"></div></nav>
+<main>
+  <div id="content"></div>
+  <div class="rules">
+    <h2>Rules</h2>
+    <ul>
+      <li><b>Pre:</b> keep moving and don't hold. Holds before lifting can slightly reduce strength.</li>
+      <li><b>Post:</b> hold 30 s, breathe slowly, and stop at mild tension, never pain.</li>
+    </ul>
+  </div>
+</main>
+
+<script>
+// ---------- Figure rig ----------
+// Angles are in degrees: 0 = down, 90 = toward the right, 180 = up.
+// "l" limbs are the far side (drawn dim), "r" limbs the near side.
+const D = Math.PI / 180;
+const TORSO = 52, NECK = 15, HEAD = 11, ARM = 27, LEG = 36;
+const pt = (p, a, l) => [p[0] + Math.sin(a * D) * l, p[1] + Math.cos(a * D) * l];
+const ft = (x, y = 208, b = 1) => ({ x, y, b });    // foot target (knee bends forward)
+const hd = (x, y, b = -1) => ({ x, y, b });         // hand target (elbow bends back)
+
+function ik(S, T, l1, l2, b) {
+  const dx = T[0] - S[0], dy = T[1] - S[1], d = Math.hypot(dx, dy) || 0.001;
+  const dc = Math.min(Math.max(d, Math.abs(l1 - l2) + 0.01), l1 + l2 - 0.01);
+  const th = Math.atan2(dx, dy);
+  const A = Math.acos((l1 * l1 + dc * dc - l2 * l2) / (2 * l1 * dc));
+  const a1 = th + b * A;
+  return [[S[0] + Math.sin(a1) * l1, S[1] + Math.cos(a1) * l1], [S[0] + dx / d * dc, S[1] + dy / d * dc]];
+}
+
+const BASE = { x: 150, y: 136, t: 180, bend: 0, sw: 0, hw: 0,
+  la: [0, 0], ra: [0, 0], ll: [0, 0], rl: [0, 0], las: [1, 1], ras: [1, 1] };
+function norm(p) { const o = { ...BASE, ...p }; if (o.h == null) o.h = o.t; return o; }
+function mix(a, b, k) {
+  if (typeof a === 'number') return a + (b - a) * k;
+  if (Array.isArray(a)) return a.map((v, i) => mix(v, b[i], k));
+  if (a && typeof a === 'object') { const o = {}; for (const key in a) o[key] = key === 'b' ? a[key] : mix(a[key], b[key], k); return o; }
+  return a;
+}
+const smooth = k => k * k * (3 - 2 * k);
+function poseAt(an, u) {
+  if (an.fn) return norm(an.fn(u));
+  const f = an.frames, n = f.length;
+  const p = an.cycle ? u * n : (u < 0.5 ? u * 2 : 2 - u * 2) * (n - 1);
+  const i = Math.min(Math.floor(p), an.cycle ? n - 1 : n - 2);
+  let k = smooth(p - i); if (an.hold) k = smooth(k);
+  return mix(norm(f[i]), norm(f[(i + 1) % n]), k);
+}
+function solve(p) {
+  const hip = [p.x, p.y], neck = pt(hip, p.t, TORSO), head = pt(neck, p.h, NECK);
+  const sL = [neck[0] - p.sw, neck[1]], sR = [neck[0] + p.sw, neck[1]];
+  const hL = [p.x - p.hw, p.y], hR = [p.x + p.hw, p.y];
+  const limb = (S, sp, l, sc, db) => {
+    if (Array.isArray(sp)) { const E = pt(S, sp[0], l * sc[0]); return [S, E, pt(E, sp[1], l * sc[1])]; }
+    return [S, ...ik(S, [sp.x, sp.y], l, l, sp.b ?? db)];
+  };
+  return { p, hip, neck, head, sL, sR, hL, hR,
+    la: limb(sL, p.la, ARM, p.las, -1), ra: limb(sR, p.ra, ARM, p.ras, -1),
+    ll: limb(hL, p.ll, LEG, [1, 1], 1), rl: limb(hR, p.rl, LEG, [1, 1], 1) };
+}
+
+// ---------- Pose helpers ----------
+const A0 = Math.asin(51 / 124) / D;                       // plank angle with straight arms
+const plank = a => ({ x: 62 + 72 * Math.cos(a * D), y: 206 - 72 * Math.sin(a * D), t: 90 + a,
+  ll: ft(62, 206), rl: ft(62, 206), la: hd(176, 208), ra: hd(176, 208) });
+const lying = hy => { const hx = 78 + Math.sqrt(TORSO * TORSO - (198 - hy) ** 2);
+  return { x: hx, y: hy, t: Math.atan2(78 - hx, 198 - hy) / D, h: -90 }; };
+const fours = { x: 128, y: 170, t: 105, ll: ft(92, 207), rl: ft(92, 207), la: hd(178, 208), ra: hd(178, 208) };
+const child = (hx, hy, t, handX) => ({ x: hx, y: hy, t, h: t - 20, ll: ft(112, 205), rl: ft(112, 205),
+  la: hd(handX, 206), ra: hd(handX, 206) });
+const doorStep = (x, far) => ({ x, y: 136 + (x - 150) * 0.1, ll: ft(158), rl: ft(150 + (x - 150) * 1.28),
+  ra: [90, 180], ras: [(174 - x) / ARM, 1], la: far ? [90, 180] : [5, 10], las: far ? [(174 - x) / ARM, 1] : [1, 1] });
+const floorless = { nofloor: false };
+
+// ---------- Animations ----------
+const ANIMS = {
+  elliptical: { dur: 1.5, fn: u => { const c = Math.cos(u * 6.283), s = Math.sin(u * 6.283);
+      return { x: 150, y: 130, t: 172, ll: ft(150 - 20 * c, 199 + 6 * s), rl: ft(150 + 20 * c, 199 - 6 * s),
+        la: hd(186 + 9 * c, 100), ra: hd(186 - 9 * c, 100) }; },
+    props(g, j) { g.L(112, 206, 222, 206, 5); g.L(206, 206, 204, 150, 4); g.L(204, 150, ...j.la[2]); g.L(204, 150, ...j.ra[2]);
+      g.L(j.ll[2][0] - 10, j.ll[2][1] + 4, j.ll[2][0] + 10, j.ll[2][1] + 4, 4); g.L(j.rl[2][0] - 10, j.rl[2][1] + 4, j.rl[2][0] + 10, j.rl[2][1] + 4, 4); } },
+  rower: { dur: 2.6, frames: [
+      { x: 188, y: 178, t: 160, ll: ft(218, 186), rl: ft(218, 186), la: hd(246, 140), ra: hd(246, 140) },
+      { x: 150, y: 178, t: 200, ll: ft(218, 186), rl: ft(218, 186), la: hd(158, 148), ra: hd(158, 148) }],
+    props(g, j) { g.L(110, 192, 250, 192, 4); g.L(120, 192, 120, 208, 4); g.L(250, 192, 250, 208, 4);
+      g.C(268, 160, 18); g.L(j.hip[0] - 10, 186, j.hip[0] + 10, 186, 5); g.L(218, 178, 226, 194, 4);
+      g.A(...j.ra[2], 268, 152, 2); } },
+  bike: { dur: 1.3, fn: u => { const c = Math.cos(u * 6.283), s = Math.sin(u * 6.283);
+      return { x: 136, y: 124, t: 152, ll: ft(160 - 13 * c, 176 - 13 * s), rl: ft(160 + 13 * c, 176 + 13 * s),
+        la: hd(192, 104), ra: hd(192, 104) }; },
+    props(g, j) { g.L(108, 206, 228, 206, 5); g.C(202, 176, 24); g.C(160, 176, 13, 2);
+      g.L(126, 128, 148, 128, 6); g.L(137, 128, 152, 204, 4); g.L(192, 104, 200, 160, 4); g.L(184, 104, 198, 104, 5);
+      g.L(...j.ll[2], ...j.rl[2], 3); } },
+  armCircles: { dur: 4.5, fn: u => { const a = (u < 0.5 ? u * 2 : 2 - u * 2) * 360;
+      return { ll: ft(146), rl: ft(154), la: [a, a], ra: [a, a] }; } },
+  bandPullApart: { dur: 2, frames: [
+      { sw: 17, hw: 8, la: [-90, -90], ra: [90, 90], las: [0.3, 0.3], ras: [0.3, 0.3] },
+      { sw: 17, hw: 8, la: [-90, -90], ra: [90, 90] }],
+    props(g, j) { g.A(...j.la[2], ...j.ra[2], 4); } },
+  doorwayOpener: { dur: 2.2, frames: [doorStep(150, true), doorStep(186, true)],
+    props(g) { g.L(174, 28, 174, 210, 5); } },
+  scapPushUp: { dur: 1.8, frames: [{ ...plank(A0), bend: -5 }, { ...plank(A0 - 3.5), bend: 5 }] },
+  pushUp: { dur: 3.4, frames: [plank(A0), plank(6)] },
+  doorwayChest: { dur: 5, hold: 1, frames: [doorStep(156, false), doorStep(186, false)],
+    props(g) { g.L(174, 28, 174, 210, 5); } },
+  crossBody: { dur: 5, hold: 1, frames: [
+      { sw: 17, hw: 8, ra: [-66, -72], la: hd(144, 95) },
+      { sw: 17, hw: 8, ra: [-86, -88], la: hd(141, 87) }] },
+  triceps: { dur: 5, hold: 1, frames: [
+      { sw: 17, hw: 8, la: [185, 20], las: [1, 0.6], ra: hd(131, 57) },
+      { sw: 17, hw: 8, la: [165, 8], las: [1, 0.6], ra: hd(140, 58) }] },
+  childPose: { dur: 5, hold: 1, frames: [child(126, 180, 102, 219), child(120, 188, 97, 220)] },
+  catCow: { dur: 3.2, frames: [{ ...fours, bend: 13, h: 55 }, { ...fours, bend: -9, h: 140 }] },
+  threadNeedle: { dur: 4, frames: [
+      { ...fours, t: 108, h: 150, ra: [178, 176] },
+      { ...fours, t: 97, h: 70, ra: [-62, -80] }] },
+  deadHang: { dur: 3, frames: [
+      { x: 147, y: 122, sw: 17, hw: 8, la: hd(131, 16), ra: hd(169, 16, 1), ll: [-4, -7], rl: [-4, -7] },
+      { x: 153, y: 122, sw: 17, hw: 8, la: hd(131, 16), ra: hd(169, 16, 1), ll: [4, 7], rl: [4, 7] }],
+    props(g) { g.L(96, 16, 204, 16, 5); g.L(98, 16, 98, 210, 4); g.L(202, 16, 202, 210, 4); } },
+  latStretch: { dur: 5, hold: 1, frames: [
+      { x: 165, y: 140, t: 152, ll: ft(158), rl: ft(158), la: hd(216, 122), ra: hd(216, 122) },
+      { x: 118, y: 154, t: 106, h: 96, ll: ft(158), rl: ft(158), la: hd(216, 122), ra: hd(216, 122) }],
+    props(g) { g.L(219, 28, 219, 210, 5); } },
+  bicepsWall: { dur: 5, hold: 1, frames: [
+      { x: 138, y: 137, ll: ft(144), rl: ft(144), ra: hd(95, 92, 1), la: [5, 10] },
+      { x: 147, y: 137, t: 177, ll: ft(144), rl: ft(144), ra: hd(95, 92, 1), la: [5, 10] }],
+    props(g) { g.L(90, 20, 90, 210, 7); } },
+  forearm: { dur: 5, frames: [
+      { x: 142, ra: [90, 90], hd: 178, la: hd(195, 75) },
+      { x: 142, ra: [90, 90], hd: 2, la: hd(195, 93) }] },
+  childPoseSide: { dur: 5, hold: 1, frames: [child(120, 188, 97, 220), { ...child(120, 188, 99, 204), bend: 6 }] },
+  legSwings: { dur: 1.6, frames: [
+      { ll: ft(150), rl: [48, 42], la: [60, 75], ra: [-28, -18] },
+      { ll: ft(150), rl: [-34, -52], la: [60, 75], ra: [28, 44] }],
+    props(g) { g.L(198, 98, 198, 210, 4); } },
+  gluteBridge: { dur: 2.6, frames: [
+      { ...lying(196), ll: ft(178), rl: ft(178), la: [88, 90], ra: [88, 90] },
+      { ...lying(168), ll: ft(178), rl: ft(178), la: [88, 90], ra: [88, 90] }] },
+  lunges: { dur: 5, cycle: true, frames: [
+      { x: 150, y: 137, ll: ft(150), rl: ft(150) },
+      { x: 148, y: 166, ll: ft(104), rl: ft(185) },
+      { x: 150, y: 137, ll: ft(150), rl: ft(150) },
+      { x: 148, y: 166, ll: ft(185), rl: ft(104) }] },
+  hipCircles: { dur: 2.6, fn: u => { const c = Math.cos(u * 6.283), s = Math.sin(u * 6.283), x = 150 + 9 * c, y = 138 + 2 * s;
+      return { x, y, t: 180 + 5 * c, h: 180, sw: 17, hw: 8, ll: ft(140), rl: ft(160),
+        la: hd(x - 9, y - 4, -1), ra: hd(x + 9, y - 4, 1) }; } },
+  squat: { dur: 3.4, frames: [
+      { x: 150, y: 137, ll: ft(150), rl: ft(150), la: [8, 12], ra: [8, 12] },
+      { x: 128, y: 180, t: 140, h: 160, ll: ft(150), rl: ft(150), la: [82, 88], ra: [82, 88] }] },
+  quad: { dur: 5, hold: 1, frames: [
+      { ll: ft(150), rl: [0, -165], ra: hd(141, 137, 1), la: [60, 75] },
+      { ll: ft(150), rl: [-14, -176], ra: hd(139, 135, 1), la: [60, 75] }],
+    props(g) { g.L(198, 98, 198, 210, 4); } },
+  hamstring: { dur: 5, hold: 1, frames: [
+      { x: 105, y: 196, t: 172, ll: [88, 89], rl: [88, 89], la: hd(150, 170), ra: hd(150, 170) },
+      { x: 105, y: 196, t: 128, h: 120, ll: [88, 89], rl: [88, 89], la: hd(176, 192), ra: hd(176, 192) }] },
+  hipFlexor: { dur: 5, hold: 1, frames: [
+      { x: 132, y: 172, ll: ft(90, 207), rl: ft(186), la: [0, 20], ra: [0, 20] },
+      { x: 146, y: 176, t: 184, ll: ft(90, 207), rl: ft(186), la: [0, 20], ra: [0, 20] }] },
+  calf: { dur: 5, hold: 1, frames: [
+      { x: 166, y: 142, t: 162, ll: ft(138), rl: ft(186), la: hd(220, 100), ra: hd(220, 100) },
+      { x: 174, y: 146, t: 162, ll: ft(138), rl: ft(186), la: hd(220, 100), ra: hd(220, 100) }],
+    props(g) { g.L(225, 20, 225, 210, 7); } },
+  figure4: { dur: 5, hold: 1, frames: [
+      { ...lying(198), ll: [150, 85], rl: ft(150, 165), la: [88, 90], ra: [88, 90] },
+      { ...lying(198), ll: [166, 100], rl: ft(140, 161), la: [88, 90], ra: [88, 90] }] },
+};
+
+// ---------- Content ----------
+const DAYS = [
+  { id: 'push', label: 'Push', preTime: '5 min',
+    pre: [
+      ['Cardio: elliptical', '3 min', 'Easy pace on the elliptical to raise your heart rate.', 'elliptical'],
+      ['Arm circles', '10 fwd, 10 back', 'Start small, then go big.', 'armCircles'],
+      ['Band pull-apart', '15', 'Arms straight, pull the band to your chest.', 'bandPullApart'],
+      ['Doorway chest opener', '10 reps', 'Step through the door and back, without holding.', 'doorwayOpener'],
+      ['Scapular push-up', '10', 'In plank, squeeze your shoulder blades together, then spread them apart.', 'scapPushUp'],
+      ['Push-ups', '10, slow', 'Lower under control, press back up.', 'pushUp'],
+    ],
+    post: [
+      ['Doorway chest stretch', 'Each side', 'Forearm on the frame, step through.', 'doorwayChest', 2],
+      ['Cross-body shoulder', 'Each side', 'Pull one arm across your chest.', 'crossBody', 2],
+      ['Overhead triceps', 'Each side', 'Hand behind your head, pull the elbow gently.', 'triceps', 2],
+      ["Child's pose", '30 s', 'Arms stretched forward, hips back.', 'childPose', 1],
+    ] },
+  { id: 'pull', label: 'Pull', preTime: '5 min',
+    pre: [
+      ['Cardio: rower', '3 min', 'Easy pace on the rower: legs, then lean, then arms.', 'rower'],
+      ['Arm circles', '10 fwd, 10 back', 'Start small, then go big.', 'armCircles'],
+      ['Band pull-apart', '15', 'Arms straight, pull the band to your chest.', 'bandPullApart'],
+      ['Cat-cow', '10', 'On all fours, round your back, then arch it.', 'catCow'],
+      ['Thread the needle', '5 per side', 'On all fours, reach one arm under your body.', 'threadNeedle'],
+      ['Dead hang', '15 s', 'Hang relaxed from the bar to loosen your shoulders.', 'deadHang'],
+    ],
+    post: [
+      ['Lat stretch', 'Each side', 'Hold a door frame and sit your hips back.', 'latStretch', 2],
+      ['Biceps wall stretch', 'Each side', 'Palm on the wall, arm straight, turn away.', 'bicepsWall', 2],
+      ['Forearm stretch', 'Each side', 'Arm straight, pull the fingers back, then down.', 'forearm', 2],
+      ["Child's pose", '30 s', 'Walk your hands to each side to stretch the lats.', 'childPoseSide', 1],
+    ] },
+  { id: 'legs', label: 'Legs', preTime: '7 min',
+    pre: [
+      ['Cardio: bike', '5 min', 'Easy spin on the bike.', 'bike'],
+      ['Leg swings', '10 + 10 each leg', '10 front-to-back and 10 side-to-side, each leg.', 'legSwings'],
+      ['Glute bridge', '10', 'Squeeze at the top.', 'gluteBridge'],
+      ['Walking lunges', '10 total', 'Long step, back knee toward the floor, alternate legs.', 'lunges'],
+      ['Hip circles', '10 each way', 'Hands on hips, draw big circles in each direction.', 'hipCircles'],
+      ['Bodyweight squat', '10', 'Slow and deep.', 'squat'],
+    ],
+    post: [
+      ['Standing quad stretch', 'Each side', 'Heel to butt, knees together.', 'quad', 2],
+      ['Seated hamstring stretch', 'Each side', 'Reach for your toes with a flat back.', 'hamstring', 2],
+      ['Kneeling hip flexor stretch', 'Each side', 'In a lunge, push your hips forward.', 'hipFlexor', 2],
+      ['Calf stretch', 'Each side', 'Hands on the wall, back leg straight.', 'calf', 2],
+      ['Figure-4 glute stretch', 'Each side', 'Lying down, ankle over the opposite knee.', 'figure4', 2],
+    ] },
+];
+
+// ---------- Rendering ----------
+let COL = {};
+function readColors() {
+  const cs = getComputedStyle(document.documentElement);
+  for (const k of ['fig', 'fig-far', 'prop', 'pre', 'post', 'line']) COL[k] = cs.getPropertyValue('--' + k).trim();
+}
+readColors();
+matchMedia('(prefers-color-scheme: light)').addEventListener('change', readColors);
+
+function render(cv, an, u, accent) {
+  const w = cv.clientWidth, dpr = Math.min(window.devicePixelRatio || 1, 2);
+  if (!w) return;
+  const W = Math.round(w * dpr), H = Math.round(w * 230 / 300 * dpr);
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  const c = cv.getContext('2d');
+  c.setTransform(W / 300, 0, 0, W / 300, 0, 0);
+  c.clearRect(0, 0, 300, 230);
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  const line = (x1, y1, x2, y2, col, lw) => { c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); };
+  line(14, 212, 286, 212, COL.line, 2);
+  const j = solve(poseAt(an, u));
+  if (an.props) an.props({
+    L: (x1, y1, x2, y2, lw = 3) => line(x1, y1, x2, y2, COL.prop, lw),
+    A: (x1, y1, x2, y2, lw = 3) => line(x1, y1, x2, y2, accent, lw),
+    C: (x, y, r, lw = 4) => { c.strokeStyle = COL.prop; c.lineWidth = lw; c.beginPath(); c.arc(x, y, r, 0, 6.3); c.stroke(); },
+  }, j);
+  const front = j.p.sw > 0, far = front ? COL.fig : COL['fig-far'];
+  const limb = (l, col) => { c.strokeStyle = col; c.lineWidth = 6.5; c.beginPath(); c.moveTo(...l[0]); c.lineTo(...l[1]); c.lineTo(...l[2]); c.stroke(); };
+  limb(j.ll, far); limb(j.la, far);
+  c.strokeStyle = COL.fig; c.lineWidth = 7.5; c.beginPath(); c.moveTo(...j.hip);
+  c.quadraticCurveTo((j.hip[0] + j.neck[0]) / 2, (j.hip[1] + j.neck[1]) / 2 - j.p.bend * 2, ...j.neck); c.stroke();
+  if (front) { line(...j.sL, ...j.sR, COL.fig, 6.5); line(...j.hL, ...j.hR, COL.fig, 6.5); }
+  c.fillStyle = COL.fig; c.beginPath(); c.arc(j.head[0], j.head[1], HEAD, 0, 6.3); c.fill();
+  limb(j.rl, COL.fig); limb(j.ra, COL.fig);
+  if (j.p.hd != null) { const tip = pt(j.ra[2], j.p.hd, 11); line(...j.ra[2], ...tip, COL.fig, 5); }
+}
+
+// ---------- Page ----------
+const tabsEl = document.getElementById('tabs'), contentEl = document.getElementById('content');
+let active = [];   // [{cv, an, accent}]
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+
+function card(item, i, kind) {
+  const [name, dose, cue, key, sides] = item;
+  return `<article class="card"><canvas data-a="${key}" role="img" aria-label="Animation: ${esc(name)}"></canvas>
+    <div class="body"><div class="top"><span class="num">${i + 1}.</span><span class="name">${esc(name)}</span><span class="dose">${esc(dose)}</span></div>
+    <p class="cue">${esc(cue)}</p>${kind === 'post' ? `<button class="timer" data-sides="${sides}">▶ Start 30 s</button>` : ''}</div></article>`;
+}
+function show(id) {
+  const day = DAYS.find(d => d.id === id) || DAYS[0];
+  for (const b of tabsEl.children) b.setAttribute('aria-selected', b.dataset.id === day.id);
+  clearInterval(timerId);
+  contentEl.innerHTML = `
+    <section class="pre"><h2><span>🔥 Pre</span> ${day.label} day <small>${day.preTime} · dynamic</small></h2>
+      <p class="hint">Keep moving, don't hold.</p>
+      <div class="grid">${day.pre.map((it, i) => card(it, i, 'pre')).join('')}</div></section>
+    <section class="post"><h2><span>🧊 Post</span> ${day.label} day <small>30 s each · static</small></h2>
+      <p class="hint">Ease into the stretch and hold it. The figure shows the position to hold.</p>
+      <div class="grid">${day.post.map((it, i) => card(it, i, 'post')).join('')}</div></section>`;
+  active = [...contentEl.querySelectorAll('canvas')].map(cv => ({ cv, an: ANIMS[cv.dataset.a], post: !!cv.closest('.post') }));
+  history.replaceState(null, '', '#' + day.id);
+}
+tabsEl.innerHTML = DAYS.map(d => `<button role="tab" data-id="${d.id}">${d.label} day</button>`).join('');
+tabsEl.addEventListener('click', e => { const b = e.target.closest('button'); if (b) show(b.dataset.id); });
+
+let timerId = 0;
+contentEl.addEventListener('click', e => {
+  const b = e.target.closest('.timer'); if (!b) return;
+  clearInterval(timerId);
+  contentEl.querySelectorAll('.timer').forEach(t => { t.classList.remove('on'); t.textContent = '▶ Start 30 s'; });
+  if (b.dataset.running) { delete b.dataset.running; return; }
+  contentEl.querySelectorAll('.timer').forEach(t => delete t.dataset.running);
+  b.dataset.running = 1; b.classList.add('on');
+  const sides = +b.dataset.sides; let side = 1, left = 30;
+  const paint = () => b.textContent = (sides > 1 ? `Side ${side} · ` : '') + left + ' s';
+  paint();
+  timerId = setInterval(() => {
+    if (--left > 0) return paint();
+    if (side < sides) { side++; left = 30; return paint(); }
+    clearInterval(timerId); delete b.dataset.running; b.classList.remove('on'); b.textContent = '✓ Done';
+  }, 1000);
+});
+
+function tick(t) {
+  for (const a of active) {
+    const r = a.cv.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > innerHeight) continue;
+    render(a.cv, a.an, (t / 1000 / a.an.dur) % 1, a.post ? COL.post : COL.pre);
+  }
+  requestAnimationFrame(tick);
+}
+show(location.hash.slice(1));
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
