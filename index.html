@@ -27,6 +27,9 @@
   header { padding: 28px 20px 8px; max-width: 1100px; margin: 0 auto; }
   h1 { margin: 0 0 4px; font-size: 28px; letter-spacing: -0.02em; }
   header p { margin: 0; color: var(--muted); }
+  #next { max-width: 1100px; margin: 10px auto 0; padding: 0 20px 12px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; color: var(--muted); }
+  #next b { color: var(--main); }
+  #next button { padding: 6px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
   nav {
     position: sticky; top: 0; z-index: 5; background: var(--bg);
     border-bottom: 1px solid var(--line);
@@ -87,6 +90,7 @@
   <h1>Workout Guide</h1>
   <p>Warm up, lift, then cool down. Push, pull and leg days with animated demos.</p>
 </header>
+<div id="next"></div>
 <nav><div class="tabs" role="tablist" id="tabs"></div></nav>
 <main>
   <div id="content"></div>
@@ -94,7 +98,7 @@
     <h2>Rules</h2>
     <ul>
       <li><b>Pre:</b> keep moving and don't hold. Holds before lifting can slightly reduce strength.</li>
-      <li><b>Week:</b> Push A, Pull A, Legs A, Push B, Pull B, Legs B, rest.</li>
+      <li><b>Order:</b> Push A → Pull A → Legs A → Push B → Pull B → Legs B → repeat.</li>
       <li><b>Workout:</b> good form first. Add weight only when every rep looks the same.</li>
       <li><b>Post:</b> hold 30 s, breathe slowly, and stop at mild tension, never pain.</li>
     </ul>
@@ -373,6 +377,62 @@ const ANIMS = {
       { x: 132, y: 188, t: Math.atan2(88 - 132, 160 - 188) / D, h: -120, ll: ft(185), rl: ft(185), la: [80, 60], ra: [80, 60] },
       { x: 140, y: 160, t: -90, h: -100, ll: ft(185), rl: ft(185), la: [85, 80], ra: [85, 80] }],
     props(g, j) { g.L(58, 170, 98, 170, 6); g.L(66, 170, 66, 210, 4); g.L(92, 170, 92, 210, 4); g.P(j.hip[0] + 4, j.hip[1] - 8, 12); } },
+  // ----- extra lifts for the full plan -----
+  smithBench: { dur: 3, frames: [
+      { x: 140, y: 166, t: -90, ll: ft(170), rl: ft(170), la: hd(90, 114), ra: hd(90, 114) },
+      { x: 140, y: 166, t: -90, ll: ft(170), rl: ft(170), la: hd(90, 148), ra: hd(90, 148) }],
+    props(g, j) { g.L(90, 24, 90, 210, 2); g.L(62, 175, 152, 175, 6); g.L(72, 175, 72, 210, 4); g.L(142, 175, 142, 210, 4); g.P(...j.ra[2], 13); } },
+  inclineSmith: { dur: 3, frames: [
+      { x: 150, y: 176, t: 215, ll: ft(190), rl: ft(190), la: hd(130, 124), ra: hd(130, 124) },
+      { x: 150, y: 176, t: 215, ll: ft(190), rl: ft(190), la: hd(130, 82), ra: hd(130, 82) }],
+    props(g, j) { g.L(130, 24, 130, 210, 2); g.L(146, 185, 108, 131, 6); g.L(146, 185, 176, 185, 6); g.L(162, 185, 162, 210, 4); g.L(120, 150, 120, 210, 4); g.P(...j.ra[2], 13); } },
+  benchDips: { dur: 2.8, frames: [
+      { x: 122, y: 158, t: 182, ll: ft(172), rl: ft(172), la: hd(118, 160), ra: hd(118, 160) },
+      { x: 124, y: 184, t: 182, ll: ft(172), rl: ft(172), la: hd(118, 160), ra: hd(118, 160) }],
+    props(g) { g.L(78, 165, 124, 165, 6); g.L(86, 165, 86, 210, 4); g.L(116, 165, 116, 210, 4); } },
+  pushUpHold: { dur: 4, hold: 1, frames: [plank(A0 - 10), plank(A0 - 12)] },
+  plankHold: { dur: 4, hold: 1, frames: [
+      { x: 132.5, y: 191.5, t: 101.6, h: 95, ll: ft(62, 206), rl: ft(62, 206), la: [0, 90], ra: [0, 90] },
+      { x: 132.5, y: 190, t: 102.6, h: 95, bend: 2, ll: ft(62, 206), rl: ft(62, 206), la: [0, 90], ra: [0, 90] }] },
+  overheadCable: { dur: 2.8, frames: [
+      { ll: ft(142), rl: ft(160), la: [172, 176], ra: [172, 176] },
+      { ll: ft(142), rl: ft(160), la: [172, 262], ra: [172, 262] }],
+    props(g, j) { g.L(92, 20, 92, 210, 5); g.A(94, 70, ...j.ra[2], 2); } },
+  legRaise: { dur: 3, frames: [
+      { ...lying(198), ll: [88, 89], rl: [88, 89], la: [88, 90], ra: [88, 90] },
+      { ...lying(198), ll: [174, 178], rl: [174, 178], la: [88, 90], ra: [88, 90] }] },
+  closePulldown: { dur: 3, frames: [
+      { x: 150, y: 150, sw: 17, hw: 8, ls: [0.25, 1], la: hd(143, 50, -1), ra: hd(157, 50, 1) },
+      { x: 150, y: 150, sw: 17, hw: 8, ls: [0.25, 1], la: hd(143, 104, -1), ra: hd(157, 104, 1) }],
+    props(g, j) { const y = j.la[2][1]; g.A(150, y, 150, 8, 2); g.L(137, y, 163, y, 5); g.L(126, 159, 174, 159, 6); } },
+  invertedRow: { dur: 2.8, frames: [[126, 184], [137.4, 150]].map(([nx, ny]) => {
+      const ux = (nx - 248) / 124, uy = (ny - 206) / 124;
+      return { x: 248 + 72 * ux, y: 206 + 72 * uy, t: Math.atan2(ux, uy) / D, ll: ft(248, 206), rl: ft(248, 206), la: hd(140, 132), ra: hd(140, 132) }; }),
+    props(g) { g.L(140, 24, 140, 210, 2); g.P(140, 132, 9); } },
+  inclineCurl: { dur: 2.8, frames: [
+      { x: 150, y: 176, t: 215, ll: ft(190), rl: ft(190), la: [-5, 5], ra: [-5, 5] },
+      { x: 150, y: 176, t: 215, ll: ft(190), rl: ft(190), la: [-5, 150], ra: [-5, 150] }],
+    props(g, j) { g.L(146, 185, 108, 131, 6); g.L(146, 185, 176, 185, 6); g.L(162, 185, 162, 210, 4); g.L(120, 150, 120, 210, 4); g.D(...j.ra[2]); } },
+  dbRdl: { dur: 3.6, frames: [
+      { x: 150, y: 137, ll: ft(150), rl: ft(150) },
+      { x: 132, y: 142, t: 105, h: 125, ll: ft(150), rl: ft(150) }],
+    props(g, j) { g.D(...j.ra[2]); } },
+  ballCurl: { dur: 3, frames: [
+      { ...lying(180), ll: ft(192, 176), rl: ft(192, 176), la: [88, 90], ra: [88, 90] },
+      { ...lying(170), ll: ft(166, 176), rl: ft(166, 176), la: [88, 90], ra: [88, 90] }],
+    props(g, j) { g.C(j.rl[2][0], j.rl[2][1] + 18, 15); } },
+  abductor: { dur: 2.6, frames: [
+      { x: 150, y: 150, sw: 17, hw: 8, ls: [0.6, 1], ll: [-8, 0], rl: [8, 0], la: [-12, 8], ra: [12, -8] },
+      { x: 150, y: 150, sw: 17, hw: 8, ls: [0.6, 1], ll: [-78, -14], rl: [78, 14], la: [-12, 8], ra: [12, -8] }],
+    props(g, j) { g.L(124, 159, 176, 159, 6); g.L(150, 159, 150, 210, 4); g.D(j.ll[1][0] - 7, j.ll[1][1]); g.D(j.rl[1][0] + 7, j.rl[1][1]); } },
+  adductor: { dur: 2.6, frames: [
+      { x: 150, y: 150, sw: 17, hw: 8, ls: [0.6, 1], ll: [-78, -14], rl: [78, 14], la: [-12, 8], ra: [12, -8] },
+      { x: 150, y: 150, sw: 17, hw: 8, ls: [0.6, 1], ll: [-8, 0], rl: [8, 0], la: [-12, 8], ra: [12, -8] }],
+    props(g, j) { g.L(124, 159, 176, 159, 6); g.L(150, 159, 150, 210, 4); g.D(j.ll[1][0] + 7, j.ll[1][1]); g.D(j.rl[1][0] - 7, j.rl[1][1]); } },
+  wallSit: { dur: 4, hold: 1, frames: [
+      { x: 114, y: 171, ll: ft(150), rl: ft(150), la: [4, 8], ra: [4, 8] },
+      { x: 114, y: 173, ll: ft(150), rl: ft(150), la: [4, 8], ra: [4, 8] }],
+    props(g) { g.L(104, 20, 104, 210, 7); } },
 };
 
 // ---------- Content ----------
@@ -387,17 +447,22 @@ const DAYS = [
       ['Push-ups', '10, slow', 'Lower under control, press back up.', 'pushUp'],
     ],
     main: { A: [
-      ['Bench press', '3 × 6–8', 'Lower the bar to mid-chest, press up. Feet planted, shoulder blades squeezed.', 'benchPress'],
-      ['Overhead press', '3 × 8–10', 'Press from shoulders to lockout. Ribs down, no leaning back.', 'ohp'],
-      ['Incline dumbbell press', '3 × 8–12', 'Bench at about 30°. Lower to chest level, press up and slightly in.', 'inclinePress'],
+      ['Incline Smith press', '4 × 8–10', 'Bench at about 30°. Lower the bar to your upper chest, press up.', 'inclineSmith'],
+      ['Flat dumbbell press', '3 × 10', 'Lower the dumbbells to chest level, press up and together.', 'dbBench'],
+      ['Shoulder press', '3 × 10', 'Press overhead, lower to ear level. Ribs down.', 'dbShoulderPress'],
       ['Lateral raise', '3 × 12–15', 'Raise to shoulder height with soft elbows. Lower slowly.', 'lateralRaise'],
-      ['Triceps pushdown', '3 × 10–15', 'Elbows pinned to your sides, push down to straight arms.', 'pushdown'],
+      ['Rear-delt fly', '3 × 15', 'Light weight. Open your arms out wide, squeeze the back of your shoulders.', 'rearDeltFly'],
+      ['Bench dips', '3 × 10–12', 'Hands on the bench behind you. Lower until elbows are about 90°, press up.', 'benchDips'],
+      ['Rope pushdown', '3 × 12', 'Elbows pinned to your sides, push down and spread the rope.', 'pushdown'],
+      ['Push-up hold', '3 × 30 s', 'Hold the push-up position with your body in a straight line.', 'pushUpHold'],
     ], B: [
-      ['Dumbbell shoulder press', '3 × 8–10', 'Press both dumbbells overhead, lower to ear level. Ribs down.', 'dbShoulderPress'],
-      ['Flat dumbbell press', '3 × 8–12', 'Lower the dumbbells to chest level, press up and together.', 'dbBench'],
-      ['Dips', '3 × 8–12', 'Lean slightly forward, lower until elbows are about 90°, press up.', 'dips'],
-      ['Cable fly', '3 × 12–15', 'Soft elbows, bring your hands together in front of your chest.', 'cableFly'],
-      ['Overhead triceps extension', '3 × 10–15', 'Elbows point up and stay still. Lower behind your head, extend.', 'overheadExt'],
+      ['Flat Smith press', '4 × 8–10', 'Lower the bar to mid-chest, press up. Feet planted, shoulder blades squeezed.', 'smithBench'],
+      ['Incline dumbbell press', '3 × 10', 'Bench at about 30°. Lower to chest level, press up and slightly in.', 'inclinePress'],
+      ['Lateral raise', '3 × 12–15', 'Raise to shoulder height with soft elbows. Lower slowly.', 'lateralRaise'],
+      ['Rear-delt fly', '3 × 15', 'Light weight. Open your arms out wide, squeeze the back of your shoulders.', 'rearDeltFly'],
+      ['Bench dips', '3 × 12', 'Hands on the bench behind you. Lower until elbows are about 90°, press up.', 'benchDips'],
+      ['Overhead cable extension', '3 × 12', 'Face away from the cable. Elbows point up and stay still, extend overhead.', 'overheadCable'],
+      ['Plank', '2 × 60 s', 'On forearms, body in a straight line, abs and glutes tight.', 'plankHold'],
     ] },
     post: [
       ['Doorway chest stretch', 'Each side', 'Forearm on the frame, step through.', 'doorwayChest', 2],
@@ -415,17 +480,23 @@ const DAYS = [
       ['Dead hang', '15 s', 'Hang relaxed from the bar to loosen your shoulders.', 'deadHang'],
     ],
     main: { A: [
-      ['Lat pulldown', '3 × 8–12', 'Pull the bar to your upper chest, elbows down. Control it back up.', 'latPulldown'],
-      ['Barbell row', '3 × 6–10', 'Hinge with a flat back, pull the bar to your belly.', 'barbellRow'],
-      ['Seated cable row', '3 × 10–12', 'Chest tall, pull to your waist, squeeze the shoulder blades.', 'cableRow'],
-      ['Face pull', '3 × 12–15', 'Pull the rope to your face with elbows high.', 'facePull'],
-      ['Biceps curl', '3 × 10–12', 'Elbows still at your sides. Curl up, lower slowly.', 'curl'],
+      ['Pull-ups', '3–4 sets', 'From a full hang, pull your chin over the bar.', 'pullUp'],
+      ['Wide-grip pulldown', '3 × 8–10', 'Wide grip, pull the bar to your upper chest, elbows down.', 'latPulldown'],
+      ['Seated cable row', '3 × 10', 'Chest tall, pull to your waist, squeeze the shoulder blades.', 'cableRow'],
+      ['Face pull', '3 × 15', 'Pull the rope to your face with elbows high.', 'facePull'],
+      ['Dumbbell or EZ-bar curl', '3 × 10–12', 'Elbows still at your sides. Curl up, lower slowly.', 'curl'],
+      ['Hammer curl', '2 × 12', 'Palms facing each other, elbows still.', 'curl'],
+      ['Dead hang', '3 × 30 s', 'Hang relaxed from the bar, shoulders loose.', 'deadHang'],
+      ['Lying leg raise', '3 × 12', 'Lower back pressed down. Raise straight legs, lower slowly without touching the floor.', 'legRaise'],
     ], B: [
-      ['Pull-up', '3 × 6–10', 'From a full hang, pull your chin over the bar. Use a band or the assisted machine if needed.', 'pullUp'],
-      ['One-arm dumbbell row', '3 × 8–12 each', 'Hand on a bench, flat back, pull the dumbbell to your hip.', 'dbRow'],
-      ['Straight-arm pulldown', '3 × 12–15', 'Arms nearly straight, sweep the bar down to your thighs.', 'straightArmPulldown'],
-      ['Rear delt fly', '3 × 12–15', 'Light weight. Open your arms out wide, squeeze the back of your shoulders.', 'rearDeltFly'],
-      ['Hammer curl', '3 × 10–12', 'Palms facing each other, elbows still. Curl up, lower slowly.', 'curl'],
+      ['One-arm dumbbell row', '4 × 8–10', 'Hand on a bench, flat back, pull the dumbbell to your hip.', 'dbRow'],
+      ['Close-grip pulldown', '3 × 10', 'Narrow grip, pull to your upper chest, elbows close to your body.', 'closePulldown'],
+      ['Smith inverted row', '3 × 8–12', 'Hang under the bar with a straight body, pull your chest to the bar.', 'invertedRow'],
+      ['Face pull', '3 × 15', 'Pull the rope to your face with elbows high.', 'facePull'],
+      ['Hammer curl', '3 × 10–12', 'Palms facing each other, elbows still.', 'curl'],
+      ['Incline dumbbell curl', '2 × 12', 'Lie back on an incline bench, arms hanging. Curl without moving your elbows.', 'inclineCurl'],
+      ['Dead hang', '3 × 30 s', 'Hang relaxed from the bar, shoulders loose.', 'deadHang'],
+      ['Lying leg raise', '3 × 12', 'Lower back pressed down. Raise straight legs, lower slowly without touching the floor.', 'legRaise'],
     ] },
     post: [
       ['Lat stretch', 'Each side', 'Hold a door frame and sit your hips back.', 'latStretch', 2],
@@ -443,17 +514,21 @@ const DAYS = [
       ['Bodyweight squat', '10', 'Slow and deep.', 'squat'],
     ],
     main: { A: [
-      ['Barbell squat', '3 × 6–8', 'Bar on upper back, sit down between your hips, knees track over toes.', 'barSquat'],
-      ['Romanian deadlift', '3 × 8–10', 'Push hips back with a flat back and soft knees, bar close to your legs.', 'rdl'],
-      ['Leg press', '3 × 10–12', 'Lower until knees are about 90°, press without locking out.', 'legPress'],
-      ['Leg curl', '3 × 10–15', 'Curl heels toward your butt, lower under control.', 'legCurl'],
-      ['Calf raise', '3 × 12–15', 'Rise onto your toes, pause at the top, lower slowly.', 'calfRaise'],
+      ['Smith squat', '4 × 8–10', 'Bar on upper back, sit down between your hips, knees track over toes.', 'barSquat'],
+      ['Dumbbell Romanian deadlift', '3 × 10', 'Push hips back with a flat back and soft knees, dumbbells close to your legs.', 'dbRdl'],
+      ['Leg extension', '3 × 12', 'Straighten your knees, pause at the top, lower slowly.', 'legExtension'],
+      ['Ball hamstring curl', '3 × 12', 'Heels on the ball, hips up. Roll the ball toward you, then back out.', 'ballCurl'],
+      ['Outer thigh (abductor)', '3 × 15', 'Push your knees apart against the pads, return slowly.', 'abductor'],
+      ['Calf raise', '3 × 15', 'Rise onto your toes, pause at the top, lower slowly.', 'calfRaise'],
+      ['Wall sit', '3 × 60 s', 'Back flat on the wall, thighs parallel to the floor. Hold.', 'wallSit'],
     ], B: [
-      ['Deadlift', '3 × 5', 'Bar over mid-foot, flat back, push the floor away and stand tall.', 'deadlift'],
-      ['Bulgarian split squat', '3 × 8–10 each', 'Back foot on a bench, drop straight down, drive through the front heel.', 'splitSquat'],
-      ['Leg extension', '3 × 12–15', 'Straighten your knees, pause at the top, lower slowly.', 'legExtension'],
-      ['Hip thrust', '3 × 8–12', 'Upper back on a bench, drive your hips up, squeeze at the top.', 'hipThrust'],
-      ['Single-leg calf raise', '3 × 10–15 each', 'One foot at a time. Rise onto your toes, pause, lower slowly.', 'calfRaise'],
+      ['Leg press', '4 × 10–12', 'Lower until knees are about 90°, press without locking out.', 'legPress'],
+      ['Bulgarian split squat', '3 × 10 each leg', 'Back foot on a bench, drop straight down, drive through the front heel.', 'splitSquat'],
+      ['Leg extension', '3 × 12', 'Straighten your knees, pause at the top, lower slowly.', 'legExtension'],
+      ['Ball hamstring curl', '3 × 12', 'Heels on the ball, hips up. Roll the ball toward you, then back out.', 'ballCurl'],
+      ['Inner thigh (adductor)', '3 × 15', 'Squeeze your knees together against the pads, return slowly.', 'adductor'],
+      ['Calf raise', '3 × 15', 'Rise onto your toes, pause at the top, lower slowly.', 'calfRaise'],
+      ['Wall sit', '3 × 60 s', 'Back flat on the wall, thighs parallel to the floor. Hold.', 'wallSit'],
     ] },
     post: [
       ['Standing quad stretch', 'Each side', 'Heel to butt, knees together.', 'quad', 2],
@@ -526,7 +601,7 @@ function show(id) {
       <div class="grid">${day.pre.map((it, i) => card(it, i, 'pre')).join('')}</div></section>
     <section class="main"><h2><span>💪 Workout</span> ${day.label} ${variant} <small>sets × reps</small>
         <span class="ab">${['A', 'B'].map(v => `<button data-v="${v}" aria-pressed="${v === variant}">${day.label} ${v}</button>`).join('')}</span></h2>
-      <p class="hint">Pick a weight that leaves 1–2 good reps in the tank. Rest 1–2 min between sets. Alternate A and B each time you train this day.</p>
+      <p class="hint">Pick a weight that leaves 1–2 good reps in the tank. Rest 1–2 min between sets.</p>
       <div class="grid">${day.main[variant].map((it, i) => card(it, i, 'main')).join('')}</div></section>
     <section class="post"><h2><span>🧊 Post</span> ${day.label} day <small>30 s each · static</small></h2>
       <p class="hint">Ease into the stretch and hold it. The figure shows the position to hold.</p>
@@ -565,7 +640,22 @@ function tick(t) {
   }
   requestAnimationFrame(tick);
 }
-{ const [hid, hv] = location.hash.slice(1).split('-'); if (hv === 'b') variant = 'B'; show(hid); }
+const ORDER = [['push', 'A'], ['pull', 'A'], ['legs', 'A'], ['push', 'B'], ['pull', 'B'], ['legs', 'B']];
+const nextEl = document.getElementById('next');
+let nextIdx = 2;   // the plan starts at Legs A
+try { const v = localStorage.getItem('nextIdx'); if (v != null) nextIdx = +v % 6; } catch {}
+function paintNext() {
+  const [d, v] = ORDER[nextIdx];
+  nextEl.innerHTML = `Next up: <b>${DAYS.find(x => x.id === d).label} ${v}</b><button data-act="open">Open</button><button data-act="done">Done ✓ go to next</button>`;
+}
+nextEl.addEventListener('click', e => {
+  const act = e.target.dataset.act; if (!act) return;
+  if (act === 'done') { nextIdx = (nextIdx + 1) % 6; try { localStorage.setItem('nextIdx', nextIdx); } catch {} paintNext(); }
+  variant = ORDER[nextIdx][1]; show(ORDER[nextIdx][0]);
+});
+paintNext();
+{ const [hid, hv] = location.hash.slice(1).split('-');
+  if (hid) { if (hv === 'b') variant = 'B'; show(hid); } else { variant = ORDER[nextIdx][1]; show(ORDER[nextIdx][0]); } }
 requestAnimationFrame(tick);
 </script>
 </body>
