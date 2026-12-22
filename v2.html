@@ -110,6 +110,7 @@
 <script>
 // ---------- Figure rig ----------
 // Angles are in degrees: 0 = down, 90 = toward the right, 180 = up.
+// Side views face right. las/ras/ls shorten a limb that points toward or away from the viewer, ts the torso.
 // "l" limbs are the far side (drawn dim), "r" limbs the near side.
 const D = Math.PI / 180;
 const TORSO = 52, NECK = 15, HEAD = 11, ARM = 27, LEG = 36;
@@ -127,7 +128,7 @@ function ik(S, T, l1, l2, b) {
 }
 
 const BASE = { x: 150, y: 136, t: 180, bend: 0, sw: 0, hw: 0,
-  la: [0, 0], ra: [0, 0], ll: [0, 0], rl: [0, 0], las: [1, 1], ras: [1, 1], ls: [1, 1] };
+  ts: 1, la: [0, 0], ra: [0, 0], ll: [0, 0], rl: [0, 0], las: [1, 1], ras: [1, 1], ls: [1, 1] };
 function norm(p) { const o = { ...BASE, ...p }; if (o.h == null) o.h = o.t; return o; }
 function mix(a, b, k) {
   if (typeof a === 'number') return a + (b - a) * k;
@@ -136,21 +137,26 @@ function mix(a, b, k) {
   return a;
 }
 const smooth = k => k * k * (3 - 2 * k);
+const tri = u => u < 0.5 ? u * 2 : 2 - u * 2;
+// 0 → 1 → 0 over one loop, resting briefly at both ends so each end position can be read
+const swing = u => Math.min(1, Math.max(0, (tri(u) - 0.1) / 0.8));
+const ease = u => smooth(swing(u));
 function poseAt(an, u) {
   if (an.fn) return norm(an.fn(u));
   const f = an.frames, n = f.length;
-  const p = an.cycle ? u * n : (u < 0.5 ? u * 2 : 2 - u * 2) * (n - 1);
+  let e = smooth(swing(u)); if (an.hold) e = smooth(e);
+  const p = an.cycle ? u * n : e * (n - 1);
   const i = Math.min(Math.floor(p), an.cycle ? n - 1 : n - 2);
-  let k = smooth(p - i); if (an.hold) k = smooth(k);
+  const k = an.cycle ? smooth(p - i) : p - i;
   return mix(norm(f[i]), norm(f[(i + 1) % n]), k);
 }
 function solve(p) {
-  const hip = [p.x, p.y], neck = pt(hip, p.t, TORSO), head = pt(neck, p.h, NECK);
+  const hip = [p.x, p.y], neck = pt(hip, p.t, TORSO * p.ts), head = pt(neck, p.h, NECK);
   const sL = [neck[0] - p.sw, neck[1]], sR = [neck[0] + p.sw, neck[1]];
   const hL = [p.x - p.hw, p.y], hR = [p.x + p.hw, p.y];
   const limb = (S, sp, l, sc, db) => {
     if (Array.isArray(sp)) { const E = pt(S, sp[0], l * sc[0]); return [S, E, pt(E, sp[1], l * sc[1])]; }
-    return [S, ...ik(S, [sp.x, sp.y], l, l, sp.b ?? db)];
+    return [S, ...ik(S, [sp.x, sp.y], l * sc[0], l * sc[1], sp.b ?? db)];
   };
   return { p, hip, neck, head, sL, sR, hL, hR,
     la: limb(sL, p.la, ARM, p.las, -1), ra: limb(sR, p.ra, ARM, p.ras, -1),
@@ -158,146 +164,152 @@ function solve(p) {
 }
 
 // ---------- Pose helpers ----------
-const A0 = Math.asin(51 / 124) / D;                       // plank angle with straight arms
+const A0 = Math.asin(52 / 124) / D;                       // plank angle with straight arms
 const plank = a => ({ x: 62 + 72 * Math.cos(a * D), y: 206 - 72 * Math.sin(a * D), t: 90 + a,
   ll: ft(62, 206), rl: ft(62, 206), la: hd(176, 208), ra: hd(176, 208) });
-const lying = hy => { const hx = 78 + Math.sqrt(TORSO * TORSO - (198 - hy) ** 2);
-  return { x: hx, y: hy, t: Math.atan2(78 - hx, 198 - hy) / D, h: -90 }; };
+const LIE = 202;                                          // shoulder height of a figure lying on the floor
+const lying = (hy = LIE) => { const hx = 78 + Math.sqrt(TORSO * TORSO - (LIE - hy) ** 2);
+  return { x: hx, y: hy, t: Math.atan2(78 - hx, LIE - hy) / D, h: -90 }; };
 const fours = { x: 128, y: 170, t: 105, ll: ft(92, 207), rl: ft(92, 207), la: hd(178, 208), ra: hd(178, 208) };
-const child = (hx, hy, t, handX) => ({ x: hx, y: hy, t, h: t - 20, ll: ft(112, 205), rl: ft(112, 205),
+const child = (hx, hy, t, handX) => ({ x: hx, y: hy, t, h: t - 4, ll: ft(112, 205), rl: ft(112, 205),
   la: hd(handX, 206), ra: hd(handX, 206) });
 const doorStep = (x, far) => ({ x, y: 136 + (x - 150) * 0.1, ll: ft(158), rl: ft(150 + (x - 150) * 1.28),
   ra: [90, 180], ras: [(174 - x) / ARM, 1], la: far ? [90, 180] : [5, 10], las: far ? [(174 - x) / ARM, 1] : [1, 1] });
-const floorless = { nofloor: false };
+// flat bench, head to the left; s shortens the arms as the elbows drop out to the sides
+const benchLie = (hx, hy, s) => ({ x: 140, y: 166, t: -90, ll: ft(172), rl: ft(172), la: hd(hx, hy), ra: hd(hx, hy), las: s, ras: s });
+const flatBench = g => { g.L(62, 175, 152, 175, 6); g.L(72, 175, 72, 210, 4); g.L(142, 175, 142, 210, 4); };
+// bench set to about 30 degrees
+const inclLie = (hx, hy, s) => ({ x: 158, y: 180, t: 240, ll: ft(200), rl: ft(200), la: hd(hx, hy), ra: hd(hx, hy), las: s, ras: s });
+const inclBench = g => { g.L(154, 188, 96, 154.5, 6); g.L(154, 188, 188, 188, 6); g.L(174, 188, 174, 210, 4); g.L(112, 164, 112, 210, 4); };
+const ELBOWS_OUT = [0.55, 0.9];
 
 // ---------- Animations ----------
 const ANIMS = {
   elliptical: { dur: 1.5, fn: u => { const c = Math.cos(u * 6.283), s = Math.sin(u * 6.283);
-      return { x: 150, y: 130, t: 172, ll: ft(150 - 20 * c, 199 + 6 * s), rl: ft(150 + 20 * c, 199 - 6 * s),
+      return { x: 150, y: 130, t: 172, ll: ft(150 - 20 * c, 199 - 6 * s), rl: ft(150 + 20 * c, 199 + 6 * s),
         la: hd(186 + 9 * c, 100), ra: hd(186 - 9 * c, 100) }; },
     props(g, j) { g.L(112, 206, 222, 206, 5); g.L(206, 206, 204, 150, 4); g.L(204, 150, ...j.la[2]); g.L(204, 150, ...j.ra[2]);
       g.L(j.ll[2][0] - 10, j.ll[2][1] + 4, j.ll[2][0] + 10, j.ll[2][1] + 4, 4); g.L(j.rl[2][0] - 10, j.rl[2][1] + 4, j.rl[2][0] + 10, j.rl[2][1] + 4, 4); } },
-  rower: { dur: 2.6, frames: [
-      { x: 188, y: 178, t: 160, ll: ft(218, 186), rl: ft(218, 186), la: hd(246, 140), ra: hd(246, 140) },
-      { x: 150, y: 178, t: 200, ll: ft(218, 186), rl: ft(218, 186), la: hd(158, 148), ra: hd(158, 148) }],
+  rower: { dur: 4.2, cycle: true, frames: (() => {      // legs, then lean, then arms; back in the reverse order
+      const f = (x, t, hx, hy) => ({ x, y: 178, t, ll: ft(218, 186), rl: ft(218, 186), la: hd(hx, hy), ra: hd(hx, hy) });
+      const catchP = f(188, 160, 257, 146), legs = f(150, 160, 219, 146), lean = f(150, 200, 184, 146), pull = f(150, 200, 158, 148);
+      return [catchP, legs, lean, pull, lean, legs]; })(),
     props(g, j) { g.L(110, 192, 250, 192, 4); g.L(120, 192, 120, 208, 4); g.L(250, 192, 250, 208, 4);
-      g.C(268, 160, 18); g.L(j.hip[0] - 10, 186, j.hip[0] + 10, 186, 5); g.L(218, 178, 226, 194, 4);
-      g.A(...j.ra[2], 268, 152, 2); } },
+      g.C(276, 160, 18); g.L(j.hip[0] - 10, 186, j.hip[0] + 10, 186, 5); g.L(218, 178, 226, 194, 4);
+      g.A(...j.ra[2], 276, 152, 2); } },
   bike: { dur: 1.3, fn: u => { const c = Math.cos(u * 6.283), s = Math.sin(u * 6.283);
       return { x: 136, y: 124, t: 152, ll: ft(160 - 13 * c, 176 - 13 * s), rl: ft(160 + 13 * c, 176 + 13 * s),
         la: hd(192, 104), ra: hd(192, 104) }; },
     props(g, j) { g.L(108, 206, 228, 206, 5); g.C(202, 176, 24); g.C(160, 176, 13, 2);
       g.L(126, 128, 148, 128, 6); g.L(137, 128, 152, 204, 4); g.L(192, 104, 200, 160, 4); g.L(184, 104, 198, 104, 5);
       g.L(...j.ll[2], ...j.rl[2], 3); } },
-  armCircles: { dur: 4.5, fn: u => { const a = (u < 0.5 ? u * 2 : 2 - u * 2) * 360;
-      return { ll: ft(146), rl: ft(154), la: [a, a], ra: [a, a] }; } },
+  armCircles: { dur: 5, fn: u => { const a = smooth(tri(u)) * 360;
+      return { ll: ft(146), rl: ft(154), la: [a, a], ra: [a, a] }; },
+    props(g) { g.C(150, 84, 54, 1.5); } },
   bandPullApart: { dur: 2, frames: [
       { sw: 17, hw: 8, la: [-80, -84], ra: [80, 84], las: [0.32, 0.32], ras: [0.32, 0.32] },
       { sw: 17, hw: 8, la: [-84, -88], ra: [84, 88] }],
     fg(g, j) { g.A(...j.la[2], ...j.ra[2], 4); } },
   doorwayOpener: { dur: 2.2, frames: [doorStep(150, true), doorStep(186, true)],
     props(g) { g.L(174, 28, 174, 210, 5); } },
-  scapPushUp: { dur: 1.8, frames: [{ ...plank(A0), bend: -6 }, { ...plank(A0 + 0.6), bend: 8 }] },
-  pushUp: { dur: 3.4, frames: [plank(A0), plank(6)] },
+  scapPushUp: { dur: 1.8, frames: [{ ...plank(A0 - 1.6), bend: -2, las: [0.935, 0.935], ras: [0.935, 0.935] }, { ...plank(A0), bend: 3 }] },
+  pushUp: { dur: 3.4, fn: u => plank(A0 + (9 - A0) * ease(u)) },
   doorwayChest: { dur: 5, hold: 1, frames: [doorStep(156, false), doorStep(186, false)],
     props(g) { g.L(174, 28, 174, 210, 5); } },
   crossBody: { dur: 5, hold: 1, frames: [
-      { sw: 17, hw: 8, ra: [-66, -72], la: hd(144, 95) },
-      { sw: 17, hw: 8, ra: [-86, -88], la: hd(141, 87) }] },
+      { sw: 17, hw: 8, la: [70, 74], ra: [26, -146] },
+      { sw: 17, hw: 8, la: [86, 88], ra: [20, -156] }] },
   triceps: { dur: 5, hold: 1, frames: [
       { sw: 17, hw: 8, la: [185, 20], las: [1, 0.6], ra: hd(131, 57) },
       { sw: 17, hw: 8, la: [165, 8], las: [1, 0.6], ra: hd(140, 58) }] },
-  childPose: { dur: 5, hold: 1, frames: [child(126, 180, 102, 219), child(120, 188, 97, 220)] },
+  childPose: { dur: 5, hold: 1, frames: [child(126, 180, 96, 219), child(118, 186, 78, 220)] },
   catCow: { dur: 3.2, frames: [{ ...fours, bend: 13, h: 55 }, { ...fours, bend: -9, h: 140 }] },
   threadNeedle: { dur: 4, frames: [
       { ...fours, t: 108, h: 150, ra: [178, 176] },
-      { ...fours, t: 97, h: 70, ra: [-62, -80] }] },
+      { ...fours, t: 80, h: 66, ra: [-40, -60], ras: [0.6, 0.6] }] },
   deadHang: { dur: 3, frames: [
       { x: 147, y: 122, sw: 17, hw: 8, la: hd(131, 16), ra: hd(169, 16, 1), ll: [-4, -7], rl: [-4, -7] },
       { x: 153, y: 122, sw: 17, hw: 8, la: hd(131, 16), ra: hd(169, 16, 1), ll: [4, 7], rl: [4, 7] }],
     props(g) { g.L(96, 16, 204, 16, 5); g.L(98, 16, 98, 210, 4); g.L(202, 16, 202, 210, 4); } },
   latStretch: { dur: 5, hold: 1, frames: [
       { x: 165, y: 140, t: 152, ll: ft(158), rl: ft(158), la: hd(216, 122), ra: hd(216, 122) },
-      { x: 118, y: 154, t: 106, h: 96, ll: ft(158), rl: ft(158), la: hd(216, 122), ra: hd(216, 122) }],
+      { x: 114.5, y: 154, t: 106, h: 96, ll: ft(158), rl: ft(158), la: hd(216, 122), ra: hd(216, 122) }],
     props(g) { g.L(219, 28, 219, 210, 5); } },
   bicepsWall: { dur: 5, hold: 1, frames: [
-      { x: 138, y: 137, ll: ft(144), rl: ft(144), ra: hd(95, 92, 1), la: [5, 10] },
+      { x: 149, y: 137, ll: ft(144), rl: ft(144), ra: hd(95, 92, 1), la: [5, 10] },
       { x: 147, y: 137, t: 177, ll: ft(144), rl: ft(144), ra: hd(95, 92, 1), la: [5, 10] }],
     props(g) { g.L(90, 20, 90, 210, 7); } },
   forearm: { dur: 5, frames: [
       { x: 142, ra: [90, 90], hd: 178, la: hd(195, 75) },
       { x: 142, ra: [90, 90], hd: 2, la: hd(195, 93) }] },
-  childPoseSide: { dur: 5, hold: 1, frames: [child(120, 188, 97, 220), { ...child(120, 188, 99, 204), bend: 6 }] },
+  childPoseSide: { dur: 5, hold: 1, frames: [{ ...child(118, 186, 78, 220), la: hd(220, 206, 1), ra: hd(220, 206, 1) },
+      { ...child(118, 186, 80, 206), bend: 6, la: hd(206, 206, 1), ra: hd(206, 206, 1) }] },
   legSwings: { dur: 1.6, frames: [
-      { ll: ft(150), rl: [48, 42], la: [60, 75], ra: [-28, -18] },
-      { ll: ft(150), rl: [-34, -52], la: [60, 75], ra: [28, 44] }],
-    props(g) { g.L(198, 98, 198, 210, 4); } },
+      { ll: ft(150), rl: [38, 32], la: [70, 82], ra: [-28, -18] },
+      { ll: ft(150), rl: [-34, -52], la: [70, 82], ra: [28, 44] }],
+    props(g) { g.L(204, 97, 204, 210, 4); } },
   gluteBridge: { dur: 2.6, frames: [
-      { ...lying(196), ll: ft(178), rl: ft(178), la: [88, 90], ra: [88, 90] },
-      { ...lying(168), ll: ft(178), rl: ft(178), la: [88, 90], ra: [88, 90] }] },
+      { ...lying(), ll: ft(164), rl: ft(164), la: [88, 90], ra: [88, 90] },
+      { ...lying(185), ll: ft(164), rl: ft(164), la: [88, 90], ra: [88, 90] }] },
   lunges: { dur: 5, cycle: true, frames: [
-      { x: 150, y: 137, ll: ft(150), rl: ft(150) },
+      { x: 150, y: 136, ll: ft(150), rl: ft(150) },
       { x: 148, y: 166, ll: ft(104), rl: ft(185) },
-      { x: 150, y: 137, ll: ft(150), rl: ft(150) },
+      { x: 150, y: 136, ll: ft(150), rl: ft(150) },
       { x: 148, y: 166, ll: ft(185), rl: ft(104) }] },
-  hipCircles: { dur: 2.6, fn: u => { const c = Math.cos(u * 6.283), s = Math.sin(u * 6.283), x = 150 + 9 * c, y = 138 + 2 * s;
-      return { x, y, t: 180 + 5 * c, h: 180, sw: 17, hw: 8, ll: ft(140), rl: ft(160),
+  hipCircles: { dur: 2.6, fn: u => { const c = Math.cos(u * 6.283), s = Math.sin(u * 6.283), x = 150 + 9 * c, y = 138 + 1.5 * s;
+      const aL = Math.atan2(141 - (x - 8), 208 - y) / D, aR = Math.atan2(159 - (x + 8), 208 - y) / D, k = Math.hypot(9 * c, 208 - y) / 72;
+      return { x, y, t: 180 + 5 * c, h: 180, sw: 17, hw: 8, ll: [aL, aL], rl: [aR, aR], ls: [k, k],
         la: hd(x - 9, y - 4, -1), ra: hd(x + 9, y - 4, 1) }; } },
   squat: { dur: 3.4, frames: [
-      { x: 150, y: 137, ll: ft(150), rl: ft(150), la: [8, 12], ra: [8, 12] },
+      { x: 150, y: 136, ll: ft(150), rl: ft(150), la: [8, 12], ra: [8, 12] },
       { x: 128, y: 180, t: 140, h: 160, ll: ft(150), rl: ft(150), la: [82, 88], ra: [82, 88] }] },
   quad: { dur: 5, hold: 1, frames: [
       { ll: ft(150), rl: [0, -165], ra: hd(141, 137, 1), la: [60, 75] },
       { ll: ft(150), rl: [-14, -176], ra: hd(139, 135, 1), la: [60, 75] }],
     props(g) { g.L(198, 98, 198, 210, 4); } },
   hamstring: { dur: 5, hold: 1, frames: [
-      { x: 105, y: 196, t: 172, ll: [88, 89], rl: [88, 89], la: hd(150, 170), ra: hd(150, 170) },
-      { x: 105, y: 196, t: 128, h: 120, ll: [88, 89], rl: [88, 89], la: hd(176, 192), ra: hd(176, 192) }] },
+      { x: 105, y: 196, t: 172, ll: [125, -30], rl: [88, 89], la: hd(156, 184), ra: hd(156, 184) },
+      { x: 105, y: 196, t: 128, h: 120, ll: [125, -30], rl: [88, 89], la: hd(176, 192), ra: hd(176, 192) }] },
   hipFlexor: { dur: 5, hold: 1, frames: [
-      { x: 132, y: 172, ll: ft(90, 207), rl: ft(186), la: [0, 20], ra: [0, 20] },
-      { x: 146, y: 176, t: 184, ll: ft(90, 207), rl: ft(186), la: [0, 20], ra: [0, 20] }] },
+      { x: 132, y: 172, rl: ft(90, 207), ll: ft(186), la: [0, 20], ra: [0, 20] },
+      { x: 146, y: 176, t: 184, rl: ft(90, 207), ll: ft(186), la: [0, 20], ra: [0, 20] }] },
   calf: { dur: 5, hold: 1, frames: [
-      { x: 166, y: 142, t: 162, ll: ft(138), rl: ft(186), la: hd(220, 100), ra: hd(220, 100) },
-      { x: 174, y: 146, t: 162, ll: ft(138), rl: ft(186), la: hd(220, 100), ra: hd(220, 100) }],
+      { x: 170, y: 142, t: 162, rl: ft(138), ll: ft(186), la: hd(220, 100), ra: hd(220, 100) },
+      { x: 175, y: 144.4, t: 162, rl: ft(138), ll: ft(186), la: hd(220, 100), ra: hd(220, 100) }],
     props(g) { g.L(225, 20, 225, 210, 7); } },
   figure4: { dur: 5, hold: 1, frames: [
-      { ...lying(198), ll: [150, 85], rl: ft(150, 165), la: hd(132, 182), ra: hd(132, 182) },
-      { ...lying(198), ll: [166, 100], rl: ft(140, 161), la: hd(126, 178), ra: hd(126, 178) }] },
+      { ...lying(), ll: [172, 86], rl: ft(138, 164, -1), la: hd(130, 174), ra: hd(130, 174) },
+      { ...lying(), ll: [196, 86], rl: ft(124, 165, -1), la: hd(120, 170), ra: hd(120, 170) }] },
   // ----- main lifts -----
-  benchPress: { dur: 3, frames: [
-      { x: 140, y: 166, t: -90, ll: ft(170), rl: ft(170), la: hd(96, 113), ra: hd(96, 113) },
-      { x: 140, y: 166, t: -90, ll: ft(170), rl: ft(170), la: hd(108, 155), ra: hd(108, 155) }],
-    props(g, j) { g.L(62, 175, 152, 175, 6); g.L(72, 175, 72, 210, 4); g.L(142, 175, 142, 210, 4); g.P(...j.ra[2], 13); } },
+  benchPress: { dur: 3, frames: [benchLie(98, 113, [1, 1]), benchLie(98, 152, ELBOWS_OUT)],
+    props(g, j) { flatBench(g); g.P(...j.ra[2], 13); } },
   ohp: { dur: 3, frames: [
-      { ll: ft(150), rl: ft(150), la: [22, 174], ra: [22, 174], las: [0.6, 1], ras: [0.6, 1] },
-      { ll: ft(150), rl: ft(150), la: [95, 178], ra: [95, 178], las: [0.45, 1], ras: [0.45, 1] },
-      { ll: ft(150), rl: ft(150), la: [176, 182], ra: [176, 182] }],
-    props(g, j) { g.P(...j.ra[2], 12); } },
-  inclinePress: { dur: 3, frames: [
-      { x: 150, y: 176, t: 215, ll: ft(190), rl: ft(190), la: hd(142, 138), ra: hd(142, 138) },
-      { x: 150, y: 176, t: 215, ll: ft(190), rl: ft(190), la: hd(132, 82), ra: hd(132, 82) }],
-    props(g, j) { g.L(146, 185, 108, 131, 6); g.L(146, 185, 176, 185, 6); g.L(162, 185, 162, 210, 4); g.L(120, 150, 120, 210, 4); g.D(...j.ra[2]); } },
-  lateralRaise: { dur: 2.8, frames: [
-      { sw: 17, hw: 8, la: [-8, -12], ra: [8, 12] },
-      { sw: 17, hw: 8, la: [-84, -88], ra: [84, 88] }],
+      { sw: 17, hw: 8, la: [-72, -180], ra: [72, 180] },
+      { sw: 17, hw: 8, la: [-170, -178], ra: [170, 178] }],
+    fg(g, j) { g.A(j.la[2][0] - 16, j.la[2][1], j.ra[2][0] + 16, j.ra[2][1], 4); } },
+  inclinePress: { dur: 3, frames: [inclLie(118, 101, [1, 1]), inclLie(118, 142, ELBOWS_OUT)],
+    props(g, j) { inclBench(g); g.D(...j.ra[2]); } },
+  lateralRaise: { dur: 2.8, frames: [                    // soft elbows: they lead, hands stay slightly lower
+      { sw: 17, hw: 8, la: [-20, 4], ra: [20, -4] },
+      { sw: 17, hw: 8, la: [-90, -64], ra: [90, 64] }],
     props(g, j) { g.D(...j.la[2]); g.D(...j.ra[2]); } },
   pushdown: { dur: 2.4, frames: [
       { t: 174, ll: ft(150), rl: ft(150), la: [10, 112], ra: [10, 112] },
       { t: 174, ll: ft(150), rl: ft(150), la: [10, 12], ra: [10, 12] }],
     props(g, j) { g.L(214, 20, 214, 210, 5); g.L(214, 24, 202, 24, 5); g.A(204, 26, ...j.ra[2], 2); } },
   latPulldown: { dur: 3, frames: [
-      { x: 150, y: 150, sw: 17, hw: 8, ls: [0.25, 1], la: hd(112, 50, 1), ra: hd(188, 50, -1) },
-      { x: 150, y: 150, sw: 17, hw: 8, ls: [0.25, 1], la: hd(112, 96, 1), ra: hd(188, 96, -1) }],
-    props(g, j) { const y = j.la[2][1]; g.A(150, y, 150, 8, 2); g.L(100, y, 200, y, 5); g.L(126, 159, 174, 159, 6); } },
+      { x: 150, y: 162, sw: 17, hw: 8, ls: [0.25, 1], la: hd(112, 60, 1), ra: hd(188, 60, -1) },
+      { x: 150, y: 162, sw: 17, hw: 8, ls: [0.25, 1], la: hd(112, 108, 1), ra: hd(188, 108, -1) }],
+    props(g, j) { const y = j.la[2][1]; g.A(150, y, 150, 8, 2); g.L(100, y, 200, y, 5); g.L(126, 171, 174, 171, 6); } },
   barbellRow: { dur: 2.6, frames: [
-      { x: 135, y: 150, t: 115, h: 130, ll: ft(150), rl: ft(150), la: hd(182, 180), ra: hd(182, 180) },
-      { x: 135, y: 150, t: 115, h: 130, ll: ft(150), rl: ft(150), la: hd(170, 148), ra: hd(170, 148) }],
+      { x: 128, y: 144, t: 115, h: 130, ll: ft(150), rl: ft(150), la: hd(175, 176), ra: hd(175, 176) },
+      { x: 128, y: 144, t: 115, h: 130, ll: ft(150), rl: ft(150), la: hd(156, 150), ra: hd(156, 150) }],
     props(g, j) { g.P(...j.ra[2], 13); } },
   cableRow: { dur: 2.8, frames: [
-      { x: 150, y: 178, t: 170, ll: ft(210, 186), rl: ft(210, 186), la: hd(205, 142), ra: hd(205, 142) },
-      { x: 150, y: 178, t: 186, ll: ft(210, 186), rl: ft(210, 186), la: hd(164, 148), ra: hd(164, 148) }],
+      { x: 150, y: 178, t: 168, ll: ft(210, 186), rl: ft(210, 186), la: hd(211.5, 147), ra: hd(211.5, 147) },
+      { x: 150, y: 178, t: 184, ll: ft(210, 186), rl: ft(210, 186), la: hd(160, 158), ra: hd(160, 158) }],
     props(g, j) { g.L(125, 188, 175, 188, 6); g.L(135, 188, 135, 210, 4); g.L(165, 188, 165, 210, 4);
-      g.L(212, 176, 220, 196, 5); g.L(262, 120, 262, 210, 5); g.A(...j.ra[2], 262, 150, 2); } },
+      g.L(212, 176, 220, 196, 5); g.L(262, 120, 262, 210, 5); g.A(...j.ra[2], 262, 152, 2); } },
   facePull: { dur: 3, frames: [
       { t: 180, ll: ft(144), rl: ft(158), la: [96, 96], ra: [96, 96] },
       { t: 184, ll: ft(144), rl: ft(158), la: [102, 126], ra: [102, 126], las: [-0.68, 1], ras: [-0.68, 1] }],
@@ -307,36 +319,33 @@ const ANIMS = {
       { ll: ft(150), rl: ft(150), la: [3, 150], ra: [3, 150] }],
     props(g, j) { g.D(...j.ra[2]); } },
   barSquat: { dur: 3.6, frames: [
-      { x: 150, y: 137, ll: ft(150), rl: ft(150), la: hd(156, 87), ra: hd(156, 87) },
+      { x: 150, y: 136, ll: ft(150), rl: ft(150), la: hd(156, 87), ra: hd(156, 87) },
       { x: 128, y: 180, t: 140, h: 160, ll: ft(150), rl: ft(150), la: hd(167, 142), ra: hd(167, 142) }],
     props(g, j) { g.P(j.neck[0] - 3, j.neck[1] + 2, 13); } },
   rdl: { dur: 3.6, frames: [
-      { x: 150, y: 137, ll: ft(150), rl: ft(150) },
-      { x: 132, y: 142, t: 105, h: 125, ll: ft(150), rl: ft(150) }],
+      { x: 150, y: 136, ll: ft(150), rl: ft(150), la: [2, 4], ra: [2, 4] },
+      { x: 121, y: 144, t: 112, h: 128, ll: ft(150), rl: ft(150), la: [-12, -12], ra: [-12, -12] }],
     props(g, j) { g.P(...j.ra[2], 13); } },
   legPress: { dur: 3.2, frames: [
       { x: 120, y: 180, t: 235, h: 215, ll: ft(172, 134), rl: ft(172, 134), la: [70, 85], ra: [70, 85] },
-      { x: 120, y: 180, t: 235, h: 215, ll: ft(148, 156), rl: ft(148, 156), la: [70, 85], ra: [70, 85] }],
+      { x: 120, y: 180, t: 235, h: 215, ll: ft(156, 148), rl: ft(156, 148), la: [70, 85], ra: [70, 85] }],
     props(g, j) { const f = j.rl[2]; g.L(126, 191, 72, 159, 6); g.L(126, 191, 126, 210, 4); g.L(84, 168, 84, 210, 4);
       g.L(f[0] - 6, f[1] - 17, f[0] + 16, f[1] + 7, 6); g.L(f[0] + 5, f[1] - 5, 226, f[1] - 5 - (221 - f[0]) * 0.92, 3); } },
   legCurl: { dur: 2.8, frames: [
       { x: 130, y: 168, t: 90, h: 80, ll: [-90, -92], rl: [-90, -92], la: [50, 110], ra: [50, 110] },
       { x: 130, y: 168, t: 90, h: 80, ll: [-90, -200], rl: [-90, -200], la: [50, 110], ra: [50, 110] }],
     props(g, j) { g.L(88, 177, 196, 177, 6); g.L(100, 177, 100, 210, 4); g.L(186, 177, 186, 210, 4); g.D(...j.rl[2]); } },
-  calfRaise: { dur: 2.2, frames: [
-      { x: 150, y: 132, ll: ft(150, 204), rl: ft(150, 204), la: [60, 75], ra: [60, 75] },
-      { x: 152, y: 122, ll: ft(152, 194), rl: ft(152, 194), la: [60, 75], ra: [60, 75] }],
+  calfRaise: { dur: 2.2, nofoot: true, frames: [
+      { x: 150, y: 132, ll: ft(150, 204), rl: ft(150, 204), la: hd(198, 96), ra: hd(198, 96) },
+      { x: 152, y: 122, ll: ft(152, 194), rl: ft(152, 194), la: hd(198, 96), ra: hd(198, 96) }],
     props(g, j) { g.L(198, 98, 198, 210, 4); g.F(...j.rl[2], 168, 208); } },
   // ----- B-day lifts -----
   dbShoulderPress: { dur: 3, frames: [
-      { ll: ft(150), rl: ft(150), la: [22, 174], ra: [22, 174], las: [0.6, 1], ras: [0.6, 1] },
-      { ll: ft(150), rl: ft(150), la: [95, 178], ra: [95, 178], las: [0.45, 1], ras: [0.45, 1] },
-      { ll: ft(150), rl: ft(150), la: [176, 182], ra: [176, 182] }],
-    props(g, j) { g.D(...j.ra[2]); } },
-  dbBench: { dur: 3, frames: [
-      { x: 140, y: 166, t: -90, ll: ft(170), rl: ft(170), la: hd(96, 113), ra: hd(96, 113) },
-      { x: 140, y: 166, t: -90, ll: ft(170), rl: ft(170), la: hd(108, 155), ra: hd(108, 155) }],
-    props(g, j) { g.L(62, 175, 152, 175, 6); g.L(72, 175, 72, 210, 4); g.L(142, 175, 142, 210, 4); g.D(...j.ra[2]); } },
+      { sw: 17, hw: 8, la: [-72, -180], ra: [72, 180] },
+      { sw: 17, hw: 8, la: [-170, -178], ra: [170, 178] }],
+    props(g, j) { g.D(...j.la[2]); g.D(...j.ra[2]); } },
+  dbBench: { dur: 3, frames: [benchLie(98, 113, [1, 1]), benchLie(98, 152, ELBOWS_OUT)],
+    props(g, j) { flatBench(g); g.D(...j.ra[2]); } },
   dips: { dur: 3, frames: [
       { x: 141, y: 117, t: 170, la: hd(150, 120), ra: hd(150, 120), ll: [-5, -70], rl: [-5, -70] },
       { x: 138, y: 143, t: 165, la: hd(150, 120), ra: hd(150, 120), ll: [-5, -70], rl: [-5, -70] }],
@@ -350,21 +359,24 @@ const ANIMS = {
       { ll: ft(150), rl: ft(150), la: [172, 262], ra: [172, 262] }],
     props(g, j) { g.D(...j.ra[2]); } },
   pullUp: { dur: 3.2, frames: [
-      { x: 150, y: 134, sw: 17, hw: 8, ls: [0.95, 0.95], la: hd(128, 30, 1), ra: hd(172, 30, -1) },
+      { x: 150, y: 135.8, sw: 17, hw: 8, ls: [0.95, 0.95], la: hd(128, 30, 1), ra: hd(172, 30, -1) },
       { x: 150, y: 84, sw: 17, hw: 8, ls: [0.95, 0.95], la: hd(128, 30, 1), ra: hd(172, 30, -1) }],
     props(g) { g.L(96, 30, 204, 30, 5); g.L(98, 30, 98, 210, 4); g.L(202, 30, 202, 210, 4); } },
   dbRow: { dur: 2.6, frames: [
-      { x: 135, y: 150, t: 115, h: 130, ll: ft(150), rl: ft(150), la: hd(196, 168), ra: hd(182, 180) },
-      { x: 135, y: 150, t: 115, h: 130, ll: ft(150), rl: ft(150), la: hd(196, 168), ra: hd(170, 148) }],
-    props(g, j) { g.L(184, 172, 240, 172, 6); g.L(194, 172, 194, 210, 4); g.L(230, 172, 230, 210, 4); g.D(...j.ra[2]); } },
+      { x: 118, y: 138, t: 102, h: 118, ll: ft(112), rl: ft(128), la: hd(190, 172), ra: hd(166, 180) },
+      { x: 118, y: 138, t: 102, h: 118, ll: ft(112), rl: ft(128), la: hd(190, 172), ra: hd(148, 142) }],
+    props(g, j) { g.L(176, 178, 240, 178, 6); g.L(186, 178, 186, 210, 4); g.L(230, 178, 230, 210, 4); g.D(...j.ra[2]); } },
   straightArmPulldown: { dur: 2.8, frames: [
       { t: 170, ll: ft(150), rl: ft(150), la: [125, 125], ra: [125, 125] },
       { t: 170, ll: ft(150), rl: ft(150), la: [20, 20], ra: [20, 20] }],
     props(g, j) { g.L(232, 20, 232, 210, 5); g.L(232, 24, 220, 24, 5); g.A(222, 26, ...j.ra[2], 2); } },
-  rearDeltFly: { dur: 2.6, frames: [
-      { x: 132, y: 146, t: 112, h: 128, ll: ft(150), rl: ft(150), la: [6, 16], ra: [6, 16] },
-      { x: 132, y: 146, t: 112, h: 128, ll: ft(150), rl: ft(150), la: [-102, -114], ra: [-102, -114], las: [0.85, 0.85], ras: [0.85, 0.85] }],
-    props(g, j) { g.D(...j.la[2]); g.D(...j.ra[2]); } },
+  rearDeltFly: { dur: 2.6, frames: [                     // seen from the front, plus a small side view that shows the hip hinge
+      { x: 200, ts: 0.5, h: 0, sw: 17, hw: 8, ll: ft(192), rl: ft(208), la: [-14, 4], ra: [14, -4] },
+      { x: 200, ts: 0.5, h: 0, sw: 17, hw: 8, ll: ft(192), rl: ft(208), la: [-90, -66], ra: [90, 66] }],
+    props(g, j) { g.D(...j.la[2]); g.D(...j.ra[2]);
+      const k = (j.ra[2][0] - 200) / 70, y = 178 - 40 * Math.max(0, Math.min(1, (k - 0.3) / 0.65));
+      g.L(58, 208, 66, 208, 5); g.L(56, 206, 61, 174, 6); g.L(61, 174, 38, 148, 7); g.L(38, 148, 84, 132, 10);
+      g.C(99, 128, 7, 5); g.L(84, 134, 84, y, 5); g.D(84, y); } },
   deadlift: { dur: 3.6, frames: [
       { x: 150, y: 137, ll: ft(150), rl: ft(150) },
       { x: 128, y: 160, t: 125, h: 145, ll: ft(150), rl: ft(150) }],
@@ -382,64 +394,60 @@ const ANIMS = {
       { x: 140, y: 160, t: -90, h: -100, ll: ft(185), rl: ft(185), la: [85, 80], ra: [85, 80] }],
     props(g, j) { g.L(58, 170, 98, 170, 6); g.L(66, 170, 66, 210, 4); g.L(92, 170, 92, 210, 4); g.P(j.hip[0] + 4, j.hip[1] - 8, 12); } },
   // ----- extra lifts for the full plan -----
-  smithBench: { dur: 3, frames: [
-      { x: 140, y: 166, t: -90, ll: ft(170), rl: ft(170), la: hd(106, 116), ra: hd(106, 116) },
-      { x: 140, y: 166, t: -90, ll: ft(170), rl: ft(170), la: hd(106, 155), ra: hd(106, 155) }],
-    props(g, j) { g.L(106, 24, 106, 210, 2); g.L(62, 175, 152, 175, 6); g.L(72, 175, 72, 210, 4); g.L(142, 175, 142, 210, 4); g.P(...j.ra[2], 13); } },
-  inclineSmith: { dur: 3, frames: [
-      { x: 150, y: 176, t: 215, ll: ft(190), rl: ft(190), la: hd(140, 138), ra: hd(140, 138) },
-      { x: 150, y: 176, t: 215, ll: ft(190), rl: ft(190), la: hd(140, 84), ra: hd(140, 84) }],
-    props(g, j) { g.L(140, 24, 140, 210, 2); g.L(146, 185, 108, 131, 6); g.L(146, 185, 176, 185, 6); g.L(162, 185, 162, 210, 4); g.L(120, 150, 120, 210, 4); g.P(...j.ra[2], 13); } },
+  smithBench: { dur: 3, frames: [benchLie(98, 113, [1, 1]), benchLie(98, 152, ELBOWS_OUT)],
+    props(g, j) { g.L(98, 24, 98, 210, 2); flatBench(g); g.P(...j.ra[2], 13); } },
+  inclineSmith: { dur: 3, frames: [inclLie(120, 101, [1, 1]), inclLie(120, 143, ELBOWS_OUT)],
+    props(g, j) { g.L(120, 24, 120, 210, 2); inclBench(g); g.P(...j.ra[2], 13); } },
   benchDips: { dur: 2.8, frames: [
-      { x: 122, y: 158, t: 182, ll: ft(172), rl: ft(172), la: hd(118, 160), ra: hd(118, 160) },
-      { x: 124, y: 184, t: 182, ll: ft(172), rl: ft(172), la: hd(118, 160), ra: hd(118, 160) }],
-    props(g) { g.L(78, 165, 124, 165, 6); g.L(86, 165, 86, 210, 4); g.L(116, 165, 116, 210, 4); } },
-  pushUpHold: { dur: 4, hold: 1, frames: [plank(A0 - 10), plank(A0 - 12)] },
+      { x: 136, y: 160, t: 194, ll: ft(182), rl: ft(182), la: hd(120, 163), ra: hd(120, 163) },
+      { x: 136, y: 176, t: 194, ll: ft(182), rl: ft(182), la: hd(120, 163), ra: hd(120, 163) }],
+    props(g) { g.L(78, 168, 124, 168, 6); g.L(86, 168, 86, 210, 4); g.L(116, 168, 116, 210, 4); } },
+  pushUpHold: { dur: 4, hold: 1, frames: [plank(A0), { ...plank(A0), bend: 1 }] },
   plankHold: { dur: 4, hold: 1, frames: [
       { x: 132.5, y: 191.5, t: 101.6, h: 95, ll: ft(62, 206), rl: ft(62, 206), la: [0, 90], ra: [0, 90] },
       { x: 132.5, y: 190, t: 102.6, h: 95, bend: 2, ll: ft(62, 206), rl: ft(62, 206), la: [0, 90], ra: [0, 90] }] },
   overheadCable: { dur: 2.8, frames: [
-      { ll: ft(142), rl: ft(160), la: [172, 176], ra: [172, 176] },
-      { ll: ft(142), rl: ft(160), la: [172, 262], ra: [172, 262] }],
+      { t: 176, ll: ft(142), rl: ft(160), la: [166, 176], ra: [166, 176] },
+      { t: 176, ll: ft(142), rl: ft(160), la: [166, 305], ra: [166, 305] }],
     props(g, j) { g.L(92, 20, 92, 210, 5); g.A(94, 70, ...j.ra[2], 2); } },
   legRaise: { dur: 3, frames: [
-      { ...lying(198), ll: [88, 89], rl: [88, 89], la: [88, 90], ra: [88, 90] },
-      { ...lying(198), ll: [174, 178], rl: [174, 178], la: [88, 90], ra: [88, 90] }] },
+      { ...lying(), ll: [98, 98], rl: [98, 98], la: [88, 90], ra: [88, 90] },
+      { ...lying(), ll: [174, 178], rl: [174, 178], la: [88, 90], ra: [88, 90] }] },
   closePulldown: { dur: 3, frames: [
-      { x: 150, y: 150, sw: 17, hw: 8, ls: [0.25, 1], la: [-176, 159], ra: [176, -159], las: [0.95, 0.98], ras: [0.95, 0.98] },
-      { x: 150, y: 150, sw: 17, hw: 8, ls: [0.25, 1], la: [-100, 146], ra: [100, -146], las: [0.42, 0.95], ras: [0.42, 0.95] },
-      { x: 150, y: 150, sw: 17, hw: 8, ls: [0.25, 1], la: [-22, 144], ra: [22, -144], las: [0.85, 0.98], ras: [0.85, 0.98] }],
-    props(g, j) { const y = j.la[2][1]; g.A(150, y, 150, 8, 2); g.L(137, y, 163, y, 5); g.L(126, 159, 174, 159, 6); } },
-  invertedRow: { dur: 2.8, frames: [12, 29].map(a => {
-      const ux = -Math.cos(a * D), uy = -Math.sin(a * D);
-      return { x: 248 + 72 * ux, y: 206 + 72 * uy, t: Math.atan2(ux, uy) / D, ll: ft(248, 206), rl: ft(248, 206), la: hd(158, 138), ra: hd(158, 138) }; }),
-    props(g) { g.L(158, 24, 158, 210, 2); g.P(158, 138, 9); } },
+      { x: 150, y: 162, sw: 17, hw: 8, ls: [0.25, 1], la: [-176, 159], ra: [176, -159], las: [0.95, 0.98], ras: [0.95, 0.98] },
+      { x: 150, y: 162, sw: 17, hw: 8, ls: [0.25, 1], la: [-100, 146], ra: [100, -146], las: [0.42, 0.95], ras: [0.42, 0.95] },
+      { x: 150, y: 162, sw: 17, hw: 8, ls: [0.25, 1], la: [-22, 144], ra: [22, -144], las: [0.85, 0.98], ras: [0.85, 0.98] }],
+    props(g, j) { const y = j.la[2][1]; g.A(150, y, 150, 8, 2); g.L(137, y, 163, y, 5); g.L(126, 171, 174, 171, 6); } },
+  invertedRow: { dur: 2.8, fn: u => { const k = ease(u), a = 12 + 20.7 * k, ux = -Math.cos(a * D), uy = -Math.sin(a * D), s = [1 - 0.4 * k, 1 - 0.1 * k];
+      return { x: 248 + 72 * ux, y: 206 + 72 * uy, t: Math.atan2(ux, uy) / D, ll: ft(248, 206), rl: ft(248, 206),
+        la: hd(144, 129, 1), ra: hd(144, 129, 1), las: s, ras: s }; },
+    props(g) { g.L(144, 24, 144, 210, 2); g.P(144, 129, 9); } },
   inclineCurl: { dur: 2.8, frames: [
       { x: 150, y: 176, t: 215, ll: ft(190), rl: ft(190), la: [-5, 5], ra: [-5, 5] },
       { x: 150, y: 176, t: 215, ll: ft(190), rl: ft(190), la: [-5, 150], ra: [-5, 150] }],
     props(g, j) { g.L(146, 185, 108, 131, 6); g.L(146, 185, 176, 185, 6); g.L(162, 185, 162, 210, 4); g.L(120, 150, 120, 210, 4); g.D(...j.ra[2]); } },
   dbRdl: { dur: 3.6, frames: [
-      { x: 150, y: 137, ll: ft(150), rl: ft(150) },
-      { x: 132, y: 142, t: 105, h: 125, ll: ft(150), rl: ft(150) }],
+      { x: 150, y: 136, ll: ft(150), rl: ft(150), la: [2, 4], ra: [2, 4] },
+      { x: 121, y: 144, t: 112, h: 128, ll: ft(150), rl: ft(150), la: [-12, -12], ra: [-12, -12] }],
     props(g, j) { g.D(...j.ra[2]); } },
   ballCurl: { dur: 3, frames: [
-      { ...lying(180), ll: ft(192, 176), rl: ft(192, 176), la: [88, 90], ra: [88, 90] },
-      { ...lying(170), ll: ft(166, 176), rl: ft(166, 176), la: [88, 90], ra: [88, 90] }],
+      { ...lying(184), ll: ft(198, 176), rl: ft(198, 176), la: [88, 90], ra: [88, 90] },
+      { ...lying(174), ll: ft(166, 176), rl: ft(166, 176), la: [88, 90], ra: [88, 90] }],
     props(g, j) { g.C(j.rl[2][0], j.rl[2][1] + 18, 15); } },
   abductor: { dur: 2.6, frames: [
-      { x: 150, y: 150, sw: 17, hw: 8, ls: [0.6, 1], ll: [-8, 0], rl: [8, 0], la: [-12, 8], ra: [12, -8] },
-      { x: 150, y: 150, sw: 17, hw: 8, ls: [0.6, 1], ll: [-78, -14], rl: [78, 14], la: [-12, 8], ra: [12, -8] }],
-    props(g, j) { g.L(124, 159, 176, 159, 6); g.L(150, 159, 150, 210, 4); g.D(j.ll[1][0] - 7, j.ll[1][1]); g.D(j.rl[1][0] + 7, j.rl[1][1]); } },
+      { x: 150, y: 168, sw: 17, hw: 8, la: [-12, 8], ra: [12, -8], ls: [0.15, 1], ll: [-80, 0], rl: [80, 0] },
+      { x: 150, y: 168, sw: 17, hw: 8, la: [-12, 8], ra: [12, -8], ls: [0.7, 1], ll: [-80, -4], rl: [80, 4] }],
+    props(g, j) { g.L(124, 177, 176, 177, 6); g.L(150, 177, 150, 210, 4); g.D(j.ll[1][0] - 7, j.ll[1][1]); g.D(j.rl[1][0] + 7, j.rl[1][1]); } },
   adductor: { dur: 2.6, frames: [
-      { x: 150, y: 150, sw: 17, hw: 8, ls: [0.6, 1], ll: [-78, -14], rl: [78, 14], la: [-12, 8], ra: [12, -8] },
-      { x: 150, y: 150, sw: 17, hw: 8, ls: [0.6, 1], ll: [-8, 0], rl: [8, 0], la: [-12, 8], ra: [12, -8] }],
-    props(g, j) { g.L(124, 159, 176, 159, 6); g.L(150, 159, 150, 210, 4); g.D(j.ll[1][0] + 7, j.ll[1][1]); g.D(j.rl[1][0] - 7, j.rl[1][1]); } },
+      { x: 150, y: 168, sw: 17, hw: 8, la: [-12, 8], ra: [12, -8], ls: [0.7, 1], ll: [-80, -4], rl: [80, 4] },
+      { x: 150, y: 168, sw: 17, hw: 8, la: [-12, 8], ra: [12, -8], ls: [0.15, 1], ll: [-80, 0], rl: [80, 0] }],
+    props(g, j) { g.L(124, 177, 176, 177, 6); g.L(150, 177, 150, 210, 4); g.D(j.ll[1][0] + 7, j.ll[1][1]); g.D(j.rl[1][0] - 7, j.rl[1][1]); } },
   wallSit: { dur: 4, hold: 1, frames: [
       { x: 114, y: 171, ll: ft(150), rl: ft(150), la: [4, 8], ra: [4, 8] },
       { x: 114, y: 173, ll: ft(150), rl: ft(150), la: [4, 8], ra: [4, 8] }],
     props(g) { g.L(104, 20, 104, 210, 7); } },
   smithSquat: { dur: 3.6, frames: [
-      { x: 148, y: 137, ll: ft(156), rl: ft(156), la: hd(155, 87), ra: hd(155, 87) },
+      { x: 148, y: 136.6, ll: ft(156), rl: ft(156), la: hd(155, 87), ra: hd(155, 87) },
       { x: 123.6, y: 178, t: 152, h: 168, ll: ft(156), rl: ft(156), la: hd(156, 134), ra: hd(156, 134) }],
     props(g, j) { g.L(148, 24, 148, 210, 2); g.P(148, j.neck[1] + 2, 13); } },
 };
@@ -460,7 +468,7 @@ const DAYS = [
       ['Flat dumbbell press', '3 × 10', 'Lower the dumbbells to chest level, press up and together.', 'dbBench'],
       ['Shoulder press', '3 × 10', 'Press overhead, lower to ear level. Ribs down.', 'dbShoulderPress'],
       ['Lateral raise', '3 × 12–15', 'Raise to shoulder height with soft elbows. Lower slowly.', 'lateralRaise'],
-      ['Rear-delt fly', '3 × 15', 'Light weight. Open your arms out wide, squeeze the back of your shoulders.', 'rearDeltFly'],
+      ['Rear-delt fly', '3 × 15', 'Light weight. Push your hips back and lean forward with a flat back, chest toward the floor. Soft elbows, raise your arms out to the sides, lower slowly.', 'rearDeltFly'],
       ['Bench dips', '3 × 10–12', 'Hands on the bench behind you. Lower until elbows are about 90°, press up.', 'benchDips'],
       ['Rope pushdown', '3 × 12', 'Elbows pinned to your sides, push down and spread the rope.', 'pushdown'],
       ['Push-up hold', '3 × 30 s', 'Hold the push-up position with your body in a straight line.', 'pushUpHold'],
@@ -468,7 +476,7 @@ const DAYS = [
       ['Flat Smith press', '4 × 8–10', 'Lower the bar to mid-chest, press up. Feet planted, shoulder blades squeezed.', 'smithBench'],
       ['Incline dumbbell press', '3 × 10', 'Bench at about 30°. Lower to chest level, press up and slightly in.', 'inclinePress'],
       ['Lateral raise', '3 × 12–15', 'Raise to shoulder height with soft elbows. Lower slowly.', 'lateralRaise'],
-      ['Rear-delt fly', '3 × 15', 'Light weight. Open your arms out wide, squeeze the back of your shoulders.', 'rearDeltFly'],
+      ['Rear-delt fly', '3 × 15', 'Light weight. Push your hips back and lean forward with a flat back, chest toward the floor. Soft elbows, raise your arms out to the sides, lower slowly.', 'rearDeltFly'],
       ['Bench dips', '3 × 12', 'Hands on the bench behind you. Lower until elbows are about 90°, press up.', 'benchDips'],
       ['Overhead cable extension', '3 × 12', 'Face away from the cable. Elbows point up and stay still, extend overhead.', 'overheadCable'],
       ['Plank', '2 × 60 s', 'On forearms, body in a straight line, abs and glutes tight.', 'plankHold'],
@@ -517,10 +525,10 @@ const DAYS = [
     pre: [
       ['Cardio: bike', '5 min', 'Easy spin on the bike.', 'bike'],
       ['Leg swings', '10 + 10 each leg', '10 front-to-back and 10 side-to-side, each leg.', 'legSwings'],
-      ['Glute bridge', '10', 'Squeeze at the top.', 'gluteBridge'],
+      ['Glute bridge', '10', 'Knees bent, feet flat. Lift your hips, squeeze at the top.', 'gluteBridge'],
       ['Walking lunges', '10 total', 'Long step, back knee toward the floor, alternate legs.', 'lunges'],
       ['Hip circles', '10 each way', 'Hands on hips, draw big circles in each direction.', 'hipCircles'],
-      ['Bodyweight squat', '10', 'Slow and deep.', 'squat'],
+      ['Bodyweight squat', '10', 'Hips back and down, heels flat, chest up. Slow and deep.', 'squat'],
     ],
     main: { A: [
       ['Smith squat', '4 × 8–10', 'Bar on upper back, sit down between your hips, knees track over toes.', 'smithSquat'],
@@ -594,11 +602,12 @@ function render(cv, an, u, accent) {
   const line = (x1, y1, x2, y2, col, lw) => { c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); };
   line(14, 212, 286, 212, COL.line, 2);
   const j = solve(poseAt(an, u)), p = j.p, M = an.m, front = p.sw > 0;
+  const late = [];
   const G = {
     L: (x1, y1, x2, y2, lw = 3) => line(x1, y1, x2, y2, COL.prop, lw),
     A: (x1, y1, x2, y2, lw = 3) => line(x1, y1, x2, y2, accent, lw),
     F: (x1, y1, x2, y2) => { line(x1, y1, x2, y2, COL.edge, 8); line(x1, y1, x2, y2, COL.body, 6.5); },
-    D: (x, y) => { c.fillStyle = accent; c.beginPath(); c.arc(x, y, 6, 0, 6.3); c.fill(); },
+    D: (x, y) => late.push(() => { c.fillStyle = accent; c.beginPath(); c.arc(x, y, 6.5, 0, 6.3); c.fill(); c.strokeStyle = COL.edge; c.lineWidth = 1; c.stroke(); }),
     P: (x, y, r) => { c.strokeStyle = accent; c.lineWidth = 4; c.beginPath(); c.arc(x, y, r, 0, 6.3); c.stroke(); c.fillStyle = accent; c.beginPath(); c.arc(x, y, 3, 0, 6.3); c.fill(); },
     C: (x, y, r, lw = 4) => { c.strokeStyle = COL.prop; c.lineWidth = lw; c.beginPath(); c.arc(x, y, r, 0, 6.3); c.stroke(); },
   };
@@ -622,7 +631,9 @@ function render(cv, an, u, accent) {
     const [w0, w1, w2] = arm ? [5.6, 4.6, 3.4] : [8.2, 6.2, 4.2], [S, E, Hd] = l;
     if (!arm) {   // foot
       if (front) dot([Hd[0], Hd[1] + 2], 4.4, base);
-      else if (!an.nofoot) { const n = nrm(E, Hd); seg([Hd[0] - n[0] * 2, Hd[1] - n[1] * 2 + 1], [Hd[0] + n[0] * 9, Hd[1] + n[1] * 9 + 1], 3.6, 2.8, base); }
+      else if (!an.nofoot) { let n = nrm(E, Hd); if (Hd[1] > 200 && Math.abs(n[0]) > 0.5) n = [Math.sign(n[0]), 0];   // a foot on the floor stays flat
+        else if (Hd[1] > 200 && n[1] > 0.5) n = [Math.sign(Hd[0] - E[0]) || 1, 0];   // kneeling: the foot lies back along the shin
+        seg([Hd[0] - n[0] * 2, Hd[1] - n[1] * 2 + 1], [Hd[0] + n[0] * 9, Hd[1] + n[1] * 9 + 1], 3.6, 2.8, base); }
     }
     seg(E, Hd, w1, w2, base); seg(S, E, w0, w1, base);
     const up = s => lens(S, E, w0, s, red), lo = s => lens(E, Hd, w1, s, red);
@@ -641,8 +652,8 @@ function render(cv, an, u, accent) {
   const head = () => { seg(j.neck, j.head, 4.6, 4.6, COL.body); dot(j.head, 10, COL.body); };
 
   if (front) {
-    const ux = (j.hip[0] - j.neck[0]) / TORSO, uy = (j.hip[1] - j.neck[1]) / TORSO;
-    const loc = (a, b) => [j.neck[0] + uy * a + ux * b, j.neck[1] - ux * a + uy * b];
+    const TL = TORSO * p.ts, ux = (j.hip[0] - j.neck[0]) / TL, uy = (j.hip[1] - j.neck[1]) / TL;
+    const loc = (a, b) => [j.neck[0] + uy * a + ux * b * p.ts, j.neck[1] - ux * a + uy * b * p.ts];
     limb(j.ll, false, false); limb(j.rl, false, false);
     poly([loc(-19, -1), loc(19, -1), loc(12, 52), loc(-12, 52)], COL.body, true);
     const red = COL.mus;
@@ -688,6 +699,7 @@ function render(cv, an, u, accent) {
     if (M.has('delts')) dot(j.sR, 6.2, red);
     if (p.hd != null) { const tip = pt(j.ra[2], p.hd, 11); line(...j.ra[2], ...tip, COL.edge, 6); line(...j.ra[2], ...tip, COL.body, 4.5); }
   }
+  for (const f of late) f();
   if (an.fg) an.fg(G, j);
 }
 
