@@ -84,5 +84,5 @@ def chair(g):
     [g.beam([x + a * .18, h, z + .19], [x + a * .18, h + .42, z + .19], .035, None, WOOD) for a in (-1, 1)]; [g.box([x, h + y, z + .19], [.36, .07, .02], WOOD, .006) for y in (.22, .38)]
 ex('One-Arm Dumbbell Row on a Chair', RM, [dict(hL=(.02, -.62, .02), twist=3), dict(hL=(.045, -.21, -.24), twist=-5)], 3.2, REP,
    {**STAG, 'fzR': .16, 'fzL': -.26, 'fpL': 14, 'drop': .10, 'lean': 68, 'hR': (-.02, -.53, .16), 'thR': (-1, 0, .1), 'elR': (.6, 0, -.6)}, prop='dumbbell', held='L', root='high', arm='ik', rig='grip', gear=chair, camera=(-1, .22, .7))
-bridge('Dumbbell Glute Bridge', GM, {**LAPD, 'h': (.205, .150, .02)}, gear=lambda g: flat_db(g, .03), **ID)
+bridge('Dumbbell Glute Bridge', GM, LAPD, keys=[{**up_(0), 'h': (.200, .200, .065)}, {**up_(27), 'h': (.200, .170, .060)}], gear=lambda g: flat_db(g, .0), **ID)
 MINE = [e['id'] for e in ALL[FIRST:]]
