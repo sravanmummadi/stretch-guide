@@ -9,11 +9,13 @@ Two pages use this folder: `../v3.html`, the gym guide, with the male body, and 
 | `figures2d.js` | the drawn figures of v2, for `v3.html`. They stand in for moves without a 3D figure, and for browsers without WebGL. `home.html` has its own |
 | `src/player` | the web player of [TalktoFit 3D Exercises](https://github.com/cihataykas/talktofit-3d-exercises), commit `f28f0b3`. The only change: helper functions at the end of `index.ts` are exported |
 | `src/figures.ts` | draws all cards with one WebGL renderer, so that the page stays light on a phone |
+| `src/moves.py` | the moves made for this guide, as key poses for the generator of that project |
 | `data` | only the clips, body and equipment that the page uses, from the same project |
 
 ## Changes to the data
 
 - `clips/dumbbell-romanian-deadlift-*.bin` is made with their generator (`motions/`): their Romanian deadlift, holding dumbbells.
+- 17 more clips are not in their project. They are made for this guide with the same generator, from `src/moves.py`: band pull-apart, doorway chest opener and stretch, cross-body shoulder, overhead triceps, child's pose, child's pose with a side reach, thread the needle, lat stretch, hip circles, standing quad, seated hamstring, calf and figure-4 stretches, march in place, one-arm row on a chair, and glute bridge with a dumbbell.
 - `skins/*.jpg` are scaled down to 1024 x 1024.
 - `catalog.json` lists the muscles and mistakes of the clips used here. For a stretch, `hold` is the frame of the position to hold.
 
