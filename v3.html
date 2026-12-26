@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workout Guide (3D)</title>
+<style>
+  :root {
+    --bg: #101317; --panel: #191e25; --stage: #262d37; --line: #2a313b;
+    --text: #e9edf2; --muted: #98a3b2;
+    --fig: #f2f5f9; --fig-far: #6c7786; --prop: #46505e;
+    --pre: #ff8a3d; --main: #5fd08a; --post: #4db5ff;
+    --body: #dde1e7; --body-far: #7f8894; --edge: #0c0e12; --mus: #ff4f2e; --mus-far: #b5432c; --shorts: #2c333d;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f4f5f7; --panel: #ffffff; --stage: #eef1f5; --line: #dde2e9;
+      --text: #171b21; --muted: #5d6877;
+      --fig: #1c2330; --fig-far: #9aa5b4; --prop: #b9c1cd;
+      --pre: #e0661a; --main: #1f9a52; --post: #1b7fd1;
+    --body: #fbfbfc; --body-far: #c2c8d1; --edge: #2a303a; --mus: #f04a26; --mus-far: #d98672; --shorts: #343b47;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  header { padding: 28px 20px 8px; max-width: 1100px; margin: 0 auto; }
+  h1 { margin: 0 0 4px; font-size: 28px; letter-spacing: -0.02em; }
+  header p { margin: 0; color: var(--muted); }
+  #next { max-width: 1100px; margin: 10px auto 0; padding: 0 20px 12px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; color: var(--muted); }
+  #next b { color: var(--main); }
+  #next button { padding: 6px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+  nav {
+    position: sticky; top: 0; z-index: 5; background: var(--bg);
+    border-bottom: 1px solid var(--line);
+  }
+  .tabs { display: flex; gap: 8px; max-width: 1100px; margin: 0 auto; padding: 12px 20px; }
+  .tabs button {
+    flex: 1; max-width: 180px; padding: 10px 14px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--panel); color: var(--text);
+    font: inherit; font-weight: 600; cursor: pointer;
+  }
+  .tabs button[aria-selected="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+  main { max-width: 1100px; margin: 0 auto; padding: 8px 20px 40px; }
+  section h2 { font-size: 19px; margin: 26px 0 2px; display: flex; align-items: baseline; gap: 10px; }
+  section h2 small { font-size: 14px; font-weight: 500; color: var(--muted); }
+  .pre h2 span { color: var(--pre); }
+  .main h2 span { color: var(--main); }
+  .post h2 span { color: var(--post); }
+  .ab { margin-left: auto; display: inline-flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+  .ab button { padding: 6px 14px; border: 0; background: var(--panel); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .ab button[aria-pressed="true"] { background: var(--main); color: var(--bg); }
+  section h2 { flex-wrap: wrap; }
+  .hint { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+    overflow: hidden; display: flex; flex-direction: column;
+  }
+  .fig {
+    position: relative; display: block; width: 100%; padding: 0; border: 0; background: var(--stage);
+    cursor: pointer; touch-action: pan-y; -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none; user-select: none;
+  }
+  .fig canvas { display: block; width: 100%; aspect-ratio: 300 / 230; pointer-events: none; }
+  .fig.solid { cursor: grab; }
+  .fig:focus-visible, .sheet button:focus-visible { outline: 3px solid var(--post); outline-offset: -3px; }
+  .fig i {
+    position: absolute; right: 8px; top: 8px; padding: 2px 8px; border-radius: 999px; font: 600 12px/1.5 system-ui, sans-serif;
+    color: var(--muted); background: color-mix(in srgb, var(--panel) 80%, transparent);
+  }
+  .body { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+  .top { display: flex; align-items: baseline; gap: 8px; }
+  .num { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .name { font-weight: 650; flex: 1; }
+  .dose {
+    font-size: 13px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap;
+  }
+  .pre .dose { color: var(--pre); background: color-mix(in srgb, var(--pre) 14%, transparent); }
+  .main .dose { color: var(--main); background: color-mix(in srgb, var(--main) 14%, transparent); }
+  .post .dose { color: var(--post); background: color-mix(in srgb, var(--post) 14%, transparent); }
+  .cue { margin: 0; color: var(--muted); font-size: 14px; flex: 1; }
+  .timer {
+    align-self: flex-start; margin-top: 4px; padding: 7px 12px; border-radius: 8px;
+    border: 1px solid var(--post); background: transparent; color: var(--post);
+    font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+    font-variant-numeric: tabular-nums;
+  }
+  .timer.on { background: var(--post); color: var(--bg); }
+  .rules {
+    margin-top: 34px; padding: 16px 18px; border: 1px solid var(--line);
+    border-radius: 14px; background: var(--panel);
+  }
+  .rules h2 { margin: 0 0 8px; font-size: 17px; }
+  .rules ul { margin: 0; padding-left: 20px; color: var(--muted); }
+  .rules b { color: var(--text); }
+
+  /* ---------- big view ---------- */
+  .sheet {
+    width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0;
+    background: var(--stage); color: var(--text);
+  }
+  .sheet[open] { display: flex; flex-direction: column; }
+  .sheet header { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 16px 16px 8px; }
+  .sheet h2 { margin: 0; font-size: 20px; flex: 1; }
+  .sheet header p { font-size: 14px; }
+  .sheet .stage { flex: 1; min-height: 0; position: relative; }
+  .sheet .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; outline: none; }
+  .sheet .say { position: absolute; inset: 45% 20px auto; margin: 0; text-align: center; color: var(--muted); pointer-events: none; }
+  .sheet footer { padding: 10px 16px calc(14px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .row + .row, .row + p, p + .row { margin-top: 10px; }
+  .sheet footer p { margin: 0; font-size: 14px; color: var(--muted); }
+  .sheet button {
+    min-height: 40px; padding: 7px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel);
+    color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+  }
+  .sheet button[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .sheet button.bad[aria-pressed="true"] { background: #d5301a; border-color: #d5301a; color: #fff; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Workout Guide</h1>
+  <p>Red shows the muscles being worked or stretched. Drag a figure sideways to turn it, or tap it for a bigger view.</p>
+</header>
+<div id="next"></div>
+<nav><div class="tabs" role="tablist" id="tabs"></div></nav>
+<main>
+  <div id="content"></div>
+  <div class="rules">
+    <h2>Rules</h2>
+    <ul>
+      <li><b>Pre:</b> keep moving and don't hold. Holds before lifting can slightly reduce strength.</li>
+      <li><b>Order:</b> Push A → Pull A → Legs A → Push B → Pull B → Legs B → repeat.</li>
+      <li><b>Workout:</b> good form first. Add weight only when every rep looks the same.</li>
+      <li><b>Post:</b> hold 30 s, breathe slowly, and stop at mild tension, never pain.</li>
+    </ul>
+  </div>
+</main>
+
+<dialog class="sheet" id="sheet" aria-labelledby="sheetName">
+  <header>
+    <div style="flex:1"><h2 id="sheetName"></h2><p id="sheetMuscles"></p></div>
+    <button id="sheetClose">Close</button>
+  </header>
+  <div class="stage"><canvas id="sheetCanvas" aria-label="3D figure. Drag to turn, pinch to zoom."></canvas><p class="say" id="sheetSay"></p></div>
+  <footer>
+    <div class="row">
+      <button id="sheetPlay">Pause</button>
+      <button id="sheetSlow" aria-pressed="false">Slow</button>
+      <span class="row" id="sheetClips"></span>
+    </div>
+    <p id="sheetHint" style="margin-top:10px">Common mistakes: tap one to see it, tap again for good form.</p>
+    <div class="row" id="sheetMistakes"></div>
+  </footer>
+</dialog>
+
+<script src="v3/figures2d.js"></script>
+<script>
+// ---------- Content ----------
+const DAYS = [
+  { id: 'push', label: 'Push', preTime: '5 min',
+    pre: [
+      ['Cardio: elliptical', '3 min', 'Easy pace on the elliptical to raise your heart rate.', 'elliptical'],
+      ['Arm circles', '10 fwd, 10 back', 'Start small, then go big.', 'armCircles'],
+      ['Band pull-apart', '15', 'Arms straight, pull the band to your chest.', 'bandPullApart'],
+      ['Doorway chest opener', '10 reps', 'Step through the door and back, without holding.', 'doorwayOpener'],
+      ['Scapular push-up', '10', 'In plank, squeeze your shoulder blades together, then spread them apart.', 'scapPushUp'],
+      ['Push-ups', '10, slow', 'Lower under control, press back up.', 'pushUp'],
+    ],
+    main: { A: [
+      ['Incline Smith press', '4 × 8–10', 'Bench at about 30°. Lower the bar to your upper chest, press up.', 'inclineSmith'],
+      ['Flat dumbbell press', '3 × 10', 'Lower the dumbbells to chest level, press up and together.', 'dbBench'],
+      ['Shoulder press', '3 × 10', 'Press overhead, lower to ear level. Ribs down.', 'dbShoulderPress'],
+      ['Lateral raise', '3 × 12–15', 'Raise to shoulder height with soft elbows. Lower slowly.', 'lateralRaise'],
+      ['Rear-delt fly', '3 × 15', 'Light weight. Push your hips back and lean forward with a flat back, chest toward the floor. Soft elbows, raise your arms out to the sides, lower slowly.', 'rearDeltFly'],
+      ['Bench dips', '3 × 10–12', 'Hands on the bench behind you. Lower until elbows are about 90°, press up.', 'benchDips'],
+      ['Rope pushdown', '3 × 12', 'Elbows pinned to your sides, push down and spread the rope.', 'pushdown'],
+      ['Push-up hold', '3 × 30 s', 'Hold the push-up position with your body in a straight line.', 'pushUpHold'],
+    ], B: [
+      ['Flat Smith press', '4 × 8–10', 'Lower the bar to mid-chest, press up. Feet planted, shoulder blades squeezed.', 'smithBench'],
+      ['Incline dumbbell press', '3 × 10', 'Bench at about 30°. Lower to chest level, press up and slightly in.', 'inclinePress'],
+      ['Lateral raise', '3 × 12–15', 'Raise to shoulder height with soft elbows. Lower slowly.', 'lateralRaise'],
+      ['Rear-delt fly', '3 × 15', 'Light weight. Push your hips back and lean forward with a flat back, chest toward the floor. Soft elbows, raise your arms out to the sides, lower slowly.', 'rearDeltFly'],
+      ['Bench dips', '3 × 12', 'Hands on the bench behind you. Lower until elbows are about 90°, press up.', 'benchDips'],
+      ['Overhead cable extension', '3 × 12', 'Face away from the cable. Elbows point up and stay still, extend overhead.', 'overheadCable'],
+      ['Plank', '2 × 60 s', 'On forearms, body in a straight line, abs and glutes tight.', 'plankHold'],
+    ] },
+    post: [
+      ['Doorway chest stretch', 'Each side', 'Forearm on the frame, step through.', 'doorwayChest', 2],
+      ['Cross-body shoulder', 'Each side', 'Pull one arm across your chest.', 'crossBody', 2],
+      ['Overhead triceps', 'Each side', 'Hand behind your head, pull the elbow gently.', 'triceps', 2],
+      ["Child's pose", '30 s', 'Arms stretched forward, hips back.', 'childPose', 1],
+    ] },
+  { id: 'pull', label: 'Pull', preTime: '5 min',
+    pre: [
+      ['Cardio: rower', '3 min', 'Easy pace on the rower: legs, then lean, then arms.', 'rower'],
+      ['Arm circles', '10 fwd, 10 back', 'Start small, then go big.', 'armCircles'],
+      ['Band pull-apart', '15', 'Arms straight, pull the band to your chest.', 'bandPullApart'],
+      ['Cat-cow', '10', 'On all fours, round your back, then arch it.', 'catCow'],
+      ['Thread the needle', '5 per side', 'On all fours, reach one arm under your body.', 'threadNeedle'],
+      ['Dead hang', '15 s', 'Hang relaxed from the bar to loosen your shoulders.', 'deadHang'],
+    ],
+    main: { A: [
+      ['Pull-ups', '3–4 sets', 'From a full hang, pull your chin over the bar.', 'pullUp'],
+      ['Wide-grip pulldown', '3 × 8–10', 'Wide grip, pull the bar to your upper chest, elbows down.', 'latPulldown'],
+      ['Seated cable row', '3 × 10', 'Chest tall, pull to your waist, squeeze the shoulder blades.', 'cableRow'],
+      ['Face pull', '3 × 15', 'Pull the rope to your face with elbows high.', 'facePull'],
+      ['Dumbbell or EZ-bar curl', '3 × 10–12', 'Elbows still at your sides. Curl up, lower slowly.', 'curl'],
+      ['Hammer curl', '2 × 12', 'Palms facing each other, elbows still.', 'curl'],
+      ['Dead hang', '3 × 30 s', 'Hang relaxed from the bar, shoulders loose.', 'deadHang'],
+      ['Lying leg raise', '3 × 12', 'Lower back pressed down. Raise straight legs, lower slowly without touching the floor.', 'legRaise'],
+    ], B: [
+      ['One-arm dumbbell row', '4 × 8–10', 'Hand on a bench, flat back, pull the dumbbell to your hip.', 'dbRow'],
+      ['Close-grip pulldown', '3 × 10', 'Narrow grip, pull to your upper chest, elbows close to your body.', 'closePulldown'],
+      ['Smith inverted row', '3 × 8–12', 'Hang under the bar with a straight body, pull your chest to the bar.', 'invertedRow'],
+      ['Face pull', '3 × 15', 'Pull the rope to your face with elbows high.', 'facePull'],
+      ['Hammer curl', '3 × 10–12', 'Palms facing each other, elbows still.', 'curl'],
+      ['Incline dumbbell curl', '2 × 12', 'Lie back on an incline bench, arms hanging. Curl without moving your elbows.', 'inclineCurl'],
+      ['Dead hang', '3 × 30 s', 'Hang relaxed from the bar, shoulders loose.', 'deadHang'],
+      ['Lying leg raise', '3 × 12', 'Lower back pressed down. Raise straight legs, lower slowly without touching the floor.', 'legRaise'],
+    ] },
+    post: [
+      ['Lat stretch', 'Each side', 'Hold a door frame and sit your hips back.', 'latStretch', 2],
+      ['Biceps wall stretch', 'Each side', 'Palm on the wall, arm straight, turn away.', 'bicepsWall', 2],
+      ['Forearm stretch', 'Each side', 'Arm straight, pull the fingers back, then down.', 'forearm', 2],
+      ["Child's pose", '30 s', 'Walk your hands to each side to stretch the lats.', 'childPoseSide', 1],
+    ] },
+  { id: 'legs', label: 'Legs', preTime: '7 min',
+    pre: [
+      ['Cardio: bike', '5 min', 'Easy spin on the bike.', 'bike'],
+      ['Leg swings', '10 + 10 each leg', '10 front-to-back and 10 side-to-side, each leg.', 'legSwings'],
+      ['Glute bridge', '10', 'Knees bent, feet flat. Lift your hips, squeeze at the top.', 'gluteBridge'],
+      ['Walking lunges', '10 total', 'Long step, back knee toward the floor, alternate legs.', 'lunges'],
+      ['Hip circles', '10 each way', 'Hands on hips, draw big circles in each direction.', 'hipCircles'],
+      ['Bodyweight squat', '10', 'Hips back and down, heels flat, chest up. Slow and deep.', 'squat'],
+    ],
+    main: { A: [
+      ['Smith squat', '4 × 8–10', 'Bar on upper back, sit down between your hips, knees track over toes.', 'smithSquat'],
+      ['Dumbbell Romanian deadlift', '3 × 10', 'Push hips back with a flat back and soft knees, dumbbells close to your legs.', 'dbRdl'],
+      ['Leg extension', '3 × 12', 'Straighten your knees, pause at the top, lower slowly.', 'legExtension'],
+      ['Ball hamstring curl', '3 × 12', 'Heels on the ball, hips up. Roll the ball toward you, then back out.', 'ballCurl'],
+      ['Outer thigh (abductor)', '3 × 15', 'Push your knees apart against the pads, return slowly.', 'abductor'],
+      ['Calf raise', '3 × 15', 'Rise onto your toes, pause at the top, lower slowly.', 'calfRaise'],
+      ['Wall sit', '3 × 60 s', 'Back flat on the wall, thighs parallel to the floor. Hold.', 'wallSit'],
+    ], B: [
+      ['Leg press', '4 × 10–12', 'Lower until knees are about 90°, press without locking out.', 'legPress'],
+      ['Bulgarian split squat', '3 × 10 each leg', 'Back foot on a bench, drop straight down, drive through the front heel.', 'splitSquat'],
+      ['Leg extension', '3 × 12', 'Straighten your knees, pause at the top, lower slowly.', 'legExtension'],
+      ['Ball hamstring curl', '3 × 12', 'Heels on the ball, hips up. Roll the ball toward you, then back out.', 'ballCurl'],
+      ['Inner thigh (adductor)', '3 × 15', 'Squeeze your knees together against the pads, return slowly.', 'adductor'],
+      ['Calf raise', '3 × 15', 'Rise onto your toes, pause at the top, lower slowly.', 'calfRaise'],
+      ['Wall sit', '3 × 60 s', 'Back flat on the wall, thighs parallel to the floor. Hold.', 'wallSit'],
+    ] },
+    post: [
+      ['Standing quad stretch', 'Each side', 'Heel to butt, knees together.', 'quad', 2],
+      ['Seated hamstring stretch', 'Each side', 'Reach for your toes with a flat back.', 'hamstring', 2],
+      ['Kneeling hip flexor stretch', 'Each side', 'In a lunge, push your hips forward.', 'hipFlexor', 2],
+      ['Calf stretch', 'Each side', 'Hands on the wall, back leg straight.', 'calf', 2],
+      ['Figure-4 glute stretch', 'Each side', 'Lying down, ankle over the opposite knee.', 'figure4', 2],
+    ] },
+];
+
+// ---------- 3D figure per animation ----------
+// Only true matches are listed. A move that is missing here keeps its drawn figure from v2.
+// Two clips take turns. A new clip needs its files in v3/data, see v3/README.md.
+const CLIPS = {
+  elliptical: 'elliptical', rower: 'steady-state-rowing-machine', bike: 'cycling-warmup',
+  armCircles: 'arm-circles-front-back', scapPushUp: 'push-up-plus', pushUp: 'push-up', catCow: 'cat-camel', deadHang: 'dead-hang',
+  legSwings: 'leg-swings-front-to-back', gluteBridge: 'glute-bridge', lunges: 'walking-lunge', squat: 'bodyweight-squat',
+  inclineSmith: 'smith-machine-incline-bench-press', smithBench: 'smith-machine-bench-press',
+  dbBench: 'dumbbell-bench-press', inclinePress: 'dumbbell-incline-bench-press', dbShoulderPress: 'standing-dumbbell-overhead-press',
+  lateralRaise: 'dumbbell-lateral-raise', rearDeltFly: 'dumbbell-rear-delt-fly', benchDips: 'bench-dips',
+  pushdown: 'cable-rope-pushdown', overheadCable: 'cable-rope-overhead-tricep-extension', pushUpHold: 'hand-plank', plankHold: 'front-plank-on-elbows',
+  pullUp: 'pull-ups', latPulldown: 'wide-grip-lat-pulldown', closePulldown: 'narrow-pulldown', cableRow: 'machine-seated-cable-row',
+  dbRow: 'dumbbell-single-arm-row', invertedRow: 'inverted-row', facePull: 'cable-rope-face-pulls',
+  curl: 'dumbbell-curl', inclineCurl: 'dumbbell-incline-curl', legRaise: 'lying-straight-leg-raise',
+  smithSquat: 'smith-machine-squat', dbRdl: 'dumbbell-romanian-deadlift', legExtension: 'machine-leg-extension', legPress: 'machine-leg-press',
+  splitSquat: 'dumbbell-bulgarian-split-squat', ballCurl: 'stability-ball-leg-curl', abductor: 'machine-hip-abduction',
+  adductor: 'machine-hip-adduction', calfRaise: 'smith-machine-calf-raise', wallSit: 'wall-sit',
+  bicepsWall: 'standing-wall-shoulder-opening-stretch', hipFlexor: 'half-kneeling-hip-flexor-rock',
+  forearm: ['seated-wrist-flexor-stretch', 'seated-wrist-extensor-stretch'],
+};
+const CLIPS_BY_NAME = { 'Hammer curl': 'dumbbell-hammer-curl' };             // shares its drawn figure with the curl
+const CLIP_LABEL = { 'seated-wrist-flexor-stretch': 'Fingers back', 'seated-wrist-extensor-stretch': 'Fingers down' };
+const NOTE = { legSwings: 'front to back' };                                  // what a figure shows when it is only part of the move
+const clipsFor = (name, key) => [CLIPS_BY_NAME[name] ?? CLIPS[key] ?? []].flat();
+
+// ---------- Page ----------
+const $ = id => document.getElementById(id);
+const tabsEl = $('tabs'), contentEl = $('content');
+const HOLD = 4;            // seconds a stretch stays in its end position
+let active = [];           // one entry per card on the page
+let lib = null, figures = null, catalog = {};   // the 3D code, once it has loaded
+let flat = false;          // true when this browser can't show 3D
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+
+const started = (async () => {
+  try {
+    const [code, list] = await Promise.all([import('./v3/figures.js'), fetch('v3/data/catalog.json').then(r => r.ok ? r.json() : Promise.reject(r.status))]);
+    catalog = list; lib = code;
+    figures = new code.Figures('v3/data', 'male', id => catalog[id].muscles.map(m => m[1]));
+  } catch (e) { console.warn('3D figures are off:', e); flat = true; }
+})();
+
+function card(item, i, kind) {
+  const [name, dose, cue, key, sides] = item, solid = clipsFor(name, key).length > 0;
+  const canvas = `<canvas data-a="${key}" data-name="${esc(name)}" role="img" aria-label="Animation: ${esc(name)}"></canvas>`;
+  return `<article class="card">${solid ? `<button class="fig solid" aria-label="Open ${esc(name)} in a bigger view">${canvas}${NOTE[key] ? `<i>${NOTE[key]}</i>` : ''}</button>` : `<div class="fig" style="cursor:default">${canvas}<i>2D</i></div>`}
+    <div class="body"><div class="top"><span class="num">${i + 1}.</span><span class="name">${esc(name)}</span><span class="dose">${esc(dose)}</span></div>
+    <p class="cue">${esc(cue)}</p>${kind === 'post' ? `<button class="timer" data-sides="${sides}">▶ Start 30 s</button>` : ''}</div></article>`;
+}
+let variant = 'A', dayId = 'push';
+function show(id) {
+  const day = DAYS.find(d => d.id === id) || DAYS[0];
+  for (const b of tabsEl.children) b.setAttribute('aria-selected', b.dataset.id === day.id);
+  clearInterval(timerId);
+  contentEl.innerHTML = `
+    <section class="pre"><h2><span>🔥 Pre</span> ${day.label} day <small>${day.preTime} · dynamic</small></h2>
+      <p class="hint">Keep moving, don't hold.</p>
+      <div class="grid">${day.pre.map((it, i) => card(it, i, 'pre')).join('')}</div></section>
+    <section class="main"><h2><span>💪 Workout</span> ${day.label} ${variant} <small>sets × reps</small>
+        <span class="ab">${['A', 'B'].map(v => `<button data-v="${v}" aria-pressed="${v === variant}">${day.label} ${v}</button>`).join('')}</span></h2>
+      <p class="hint">Pick a weight that leaves 1–2 good reps in the tank. Rest 1–2 min between sets.</p>
+      <div class="grid">${day.main[variant].map((it, i) => card(it, i, 'main')).join('')}</div></section>
+    <section class="post"><h2><span>🧊 Post</span> ${day.label} day <small>30 s each · static</small></h2>
+      <p class="hint">Ease into the stretch and hold it. The figure shows the position to hold.</p>
+      <div class="grid">${day.post.map((it, i) => card(it, i, 'post')).join('')}</div></section>`;
+  active = [...contentEl.querySelectorAll('canvas')].map(cv => {
+    const kind = cv.closest('section').className;
+    return { cv, kind, an: ANIMS[cv.dataset.a], clips: clipsFor(cv.dataset.name, cv.dataset.a), hold: kind === 'post', yaw: 0, since: 0, start: 0, drawn: 0, shown: '', asked: new Set() };
+  });
+  dayId = day.id;
+  history.replaceState(null, '', '#' + day.id + '-' + variant.toLowerCase());
+}
+tabsEl.innerHTML = DAYS.map(d => `<button role="tab" data-id="${d.id}">${d.label} day</button>`).join('');
+tabsEl.addEventListener('click', e => { const b = e.target.closest('button'); if (b) show(b.dataset.id); });
+
+let timerId = 0;
+contentEl.addEventListener('click', e => {
+  const ab = e.target.closest('.ab button'); if (ab) { variant = ab.dataset.v; return show(dayId); }
+  const b = e.target.closest('.timer'); if (!b) return;
+  clearInterval(timerId);
+  contentEl.querySelectorAll('.timer').forEach(t => { t.classList.remove('on'); t.textContent = '▶ Start 30 s'; });
+  if (b.dataset.running) { delete b.dataset.running; return; }
+  contentEl.querySelectorAll('.timer').forEach(t => delete t.dataset.running);
+  b.dataset.running = 1; b.classList.add('on');
+  const sides = +b.dataset.sides; let side = 1, left = 30;
+  const paint = () => b.textContent = (sides > 1 ? `Side ${side} · ` : '') + left + ' s';
+  paint();
+  timerId = setInterval(() => {
+    if (--left > 0) return paint();
+    if (side < sides) { side++; left = 30; return paint(); }
+    clearInterval(timerId); delete b.dataset.running; b.classList.remove('on'); b.textContent = '✓ Done';
+  }, 1000);
+});
+
+// Which clip and frame a card shows `s` seconds after it started. A stretch pauses in its end position.
+function moment(a, s) {
+  const spans = a.clips.map(id => { const f = figures.get(id); return f && f.skin.frames / f.skin.clip.header.fps + (a.hold ? HOLD : 0); });
+  if (spans.some(x => !x)) return null;
+  let r = s % spans.reduce((x, y) => x + y, 0), i = 0;
+  while (r >= spans[i]) r -= spans[i++];
+  const f = figures.get(a.clips[i]), fps = f.skin.clip.header.fps;
+  if (a.hold) { const top = (f.top ??= lib.peak(f)) / fps; r = r < top ? r : Math.max(top, r - HOLD); }
+  return { f, frame: Math.min(f.skin.frames - 1, Math.floor(r * fps)) };
+}
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+let lastTidy = 0;
+function tick(t) {
+  requestAnimationFrame(tick);
+  if ($('sheet').open) return;
+  const due = [], near = new Set();
+  for (const a of active) {
+    const r = a.cv.getBoundingClientRect(), seen = r.bottom > 0 && r.top < innerHeight;
+    const solid = a.clips.length && !flat && !a.failed;
+    if (solid && figures && r.bottom > -innerHeight / 2 && r.top < innerHeight * 1.75) for (const id of a.clips) {   // load a little ahead
+      near.add(id);
+      if (figures.get(id) || a.asked.has(id)) continue;
+      a.asked.add(id);
+      figures.loaded(id).then(() => a.asked.delete(id)).catch(e => { if (!a.failed) { console.warn('No 3D for', id, e); a.failed = true; figures.forget(id); } });
+    }
+    if (!seen) { a.since = 0; continue; }
+    a.since ||= t;
+    const m = solid && figures && !figures.lost && moment(a, a.start ? (t - a.start) / 1000 : 0);
+    if (m) { a.start ||= t; due.push([a, m]); }
+    else if (!solid || a.failed || t - a.since > 600) { a.shown = ''; render(a.cv, a.an, (t / 1000 / a.an.dur) % 1, COL[a.kind]); }
+  }
+  // Draw the figures that waited longest, and stop when this screen refresh is used up.
+  due.sort((p, q) => p[0].drawn - q[0].drawn);
+  const from = performance.now();
+  for (const [a, { f, frame }] of due) {
+    const yaw = a.yaw + (calm.matches ? 0 : 0.22 * Math.sin((t - a.start) / 2600));
+    const key = f.id + frame + (a.turning ? yaw : '') + a.cv.clientWidth;
+    if (key === a.shown && !a.hold) continue;
+    if (a.hold && t - a.drawn < 32) continue;
+    figures.draw(a.cv, f, frame, yaw);
+    a.shown = key; a.drawn = t;
+    if (performance.now() - from > 9) break;
+  }
+  if (figures && t - lastTidy > 2000) { lastTidy = t; figures.tidy(near); }
+}
+
+// ---------- Turn a figure on its card, or tap it ----------
+let press = null;
+contentEl.addEventListener('pointerdown', e => {
+  const b = e.target.closest('.solid'); if (!b || e.button) return;
+  press = { a: active.find(a => b.contains(a.cv)), x: e.clientX, yaw: 0, moved: false, id: e.pointerId };
+  press.yaw = press.a.yaw;
+});
+addEventListener('pointermove', e => {
+  if (!press || e.pointerId !== press.id) return;
+  const dx = e.clientX - press.x;
+  if (Math.abs(dx) > 6) { press.moved = press.a.turning = true; }
+  if (press.moved) press.a.yaw = press.yaw - dx * 0.012;
+});
+const letGo = () => { if (press) { press.a.turning = false; const p = press; setTimeout(() => { if (press === p) press = null; }, 80); } };
+addEventListener('pointerup', letGo); addEventListener('pointercancel', letGo);
+contentEl.addEventListener('click', e => {
+  const b = e.target.closest('.solid'); if (!b) return;
+  if (press?.moved) return;                    // it was a turn, not a tap
+  openSheet(active.find(a => b.contains(a.cv)));
+});
+
+// ---------- Big view ----------
+const sheet = $('sheet');
+let player = null, sheetClip = '', mistake = null;
+async function openSheet(a) {
+  await started;
+  if (flat || a.failed) return;
+  sheet.showModal();
+  $('sheetName').textContent = a.cv.dataset.name;
+  if (!player) {
+    const canvas = $('sheetCanvas');
+    try { player = new lib.ExercisePlayer(canvas, { data: 'v3/data', accent: 0xff4f2e }); }
+    catch (e) { console.warn(e); $('sheetSay').textContent = "This browser can't open the big view."; return; }
+  }
+  player.speed = 1; $('sheetSlow').setAttribute('aria-pressed', false);
+  $('sheetClips').replaceChildren(...(a.clips.length > 1 ? a.clips.map(id => chip(CLIP_LABEL[id], () => loadSheet(id), id)) : []));
+  loadSheet(a.clips[0]);
+}
+function chip(text, onclick, id) { const b = document.createElement('button'); b.textContent = text; b.onclick = onclick; b.dataset.id = id; return b; }
+async function loadSheet(id) {
+  sheetClip = id; mistake = null;
+  const { muscles, mistakes } = catalog[id];
+  $('sheetMuscles').textContent = muscles.map(m => m[0]).join(', ');
+  $('sheetMistakes').replaceChildren(...mistakes.map(([mid, region, label]) => {
+    const b = chip(label, () => { mistake = mistake?.id === mid ? null : { id: mid, region }; player.compare(mistake); paintSheet(); }, mid);
+    b.className = 'bad'; return b;
+  }));
+  $('sheetHint').hidden = !mistakes.length;
+  player.play(); paintSheet();
+  $('sheetSay').textContent = 'Loading…';
+  try { if (await player.load(id, 'male', muscles.map(m => m[1])) && sheetClip === id) $('sheetSay').textContent = ''; }
+  catch (e) { if (sheetClip === id && e.name !== 'AbortError') { console.warn(e); $('sheetSay').textContent = "Couldn't load this figure. Check your connection, then close and try again."; } }
+}
+function paintSheet() {
+  for (const b of $('sheetMistakes').children) b.setAttribute('aria-pressed', b.dataset.id === mistake?.id);
+  for (const b of $('sheetClips').children) b.setAttribute('aria-pressed', b.dataset.id === sheetClip);
+  $('sheetPlay').textContent = player.playing ? 'Pause' : 'Play';
+}
+$('sheetClose').onclick = () => sheet.close();
+$('sheetPlay').onclick = () => { if (!player) return; player.playing ? player.pause() : player.play(); paintSheet(); };
+$('sheetSlow').onclick = e => { if (!player) return; const slow = player.speed === 1; player.speed = slow ? 0.4 : 1; e.target.setAttribute('aria-pressed', slow); };
+sheet.addEventListener('close', () => player?.pause());
+
+const ORDER = [['push', 'A'], ['pull', 'A'], ['legs', 'A'], ['push', 'B'], ['pull', 'B'], ['legs', 'B']];
+const nextEl = document.getElementById('next');
+let nextIdx = 2;   // the plan starts at Legs A
+try { const v = localStorage.getItem('nextIdx'); if (v != null) nextIdx = +v % 6; } catch {}
+function paintNext() {
+  const [d, v] = ORDER[nextIdx];
+  nextEl.innerHTML = `Next up: <b>${DAYS.find(x => x.id === d).label} ${v}</b><button data-act="open">Open</button><button data-act="done">Done ✓ go to next</button>`;
+}
+nextEl.addEventListener('click', e => {
+  const act = e.target.dataset.act; if (!act) return;
+  if (act === 'done') { nextIdx = (nextIdx + 1) % 6; try { localStorage.setItem('nextIdx', nextIdx); } catch {} paintNext(); }
+  variant = ORDER[nextIdx][1]; show(ORDER[nextIdx][0]);
+});
+paintNext();
+{ const [hid, hv] = location.hash.slice(1).split('-');
+  if (hid) { if (hv === 'b') variant = 'B'; show(hid); } else { variant = ORDER[nextIdx][1]; show(ORDER[nextIdx][0]); } }
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
