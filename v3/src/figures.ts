@@ -104,18 +104,10 @@ export function pose(figure: Figure, frame: number) {
   rigid.forEach((part, i) => place(part, skin.places, 7 * i))
 }
 
-/** The frame where the movement is furthest from its start: the position to hold in a stretch. */
-export function peak(figure: Figure) {
-  const depth = figure.skin.clip.floats('depth')
-  let best = 0
-  depth.forEach((d, i) => (best = d > depth[best] + 1e-4 ? i : best))
-  return best
-}
-
 /** Points the camera at the figure, turned by `yaw` radians from the view its author chose. */
 export function aim(camera: THREE.PerspectiveCamera, figure: Figure, yaw: number) {
   const { center, from, height, width } = figure.skin.clip.header.camera
-  const tall = 1.04 * Math.max(height, width / camera.aspect)
+  const tall = 1.08 * Math.max(height, width / camera.aspect)
   const target = new THREE.Vector3(...center)
   const away = new THREE.Vector3(...from).normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw)
   camera.position.copy(target).addScaledVector(away, tall / (2 * Math.tan(THREE.MathUtils.degToRad(FOV / 2))))

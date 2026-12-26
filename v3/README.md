@@ -14,7 +14,7 @@
 
 - `clips/dumbbell-romanian-deadlift-male.bin` is their Kettlebell Romanian Deadlift, holding dumbbells. The movement is the same.
 - `skins/male.jpg` is scaled down to 1024 x 1024.
-- `catalog.json` lists the muscles and mistakes of the clips used here.
+- `catalog.json` lists the muscles and mistakes of the clips used here. For a stretch, `hold` is the frame of the position to hold.
 
 ## Add a move
 

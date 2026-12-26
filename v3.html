@@ -287,6 +287,7 @@ const CLIPS = {
 const CLIPS_BY_NAME = { 'Hammer curl': 'dumbbell-hammer-curl' };             // shares its drawn figure with the curl
 const CLIP_LABEL = { 'seated-wrist-flexor-stretch': 'Fingers back', 'seated-wrist-extensor-stretch': 'Fingers down' };
 const NOTE = { legSwings: 'front to back' };                                  // what a figure shows when it is only part of the move
+const TURN = { inclineSmith: -0.4, smithBench: -0.4, calfRaise: -0.4 };         // radians, so that the machine doesn't hide the body
 const clipsFor = (name, key) => [CLIPS_BY_NAME[name] ?? CLIPS[key] ?? []].flat();
 
 // ---------- Page ----------
@@ -331,7 +332,7 @@ function show(id) {
       <div class="grid">${day.post.map((it, i) => card(it, i, 'post')).join('')}</div></section>`;
   active = [...contentEl.querySelectorAll('canvas')].map(cv => {
     const kind = cv.closest('section').className;
-    return { cv, kind, an: ANIMS[cv.dataset.a], clips: clipsFor(cv.dataset.name, cv.dataset.a), hold: kind === 'post', yaw: 0, since: 0, start: 0, drawn: 0, shown: '', asked: new Set() };
+    return { cv, kind, an: ANIMS[cv.dataset.a], clips: clipsFor(cv.dataset.name, cv.dataset.a), hold: kind === 'post', yaw: TURN[cv.dataset.a] ?? 0, since: 0, start: 0, drawn: 0, shown: '', asked: new Set() };
   });
   dayId = day.id;
   history.replaceState(null, '', '#' + day.id + '-' + variant.toLowerCase());
@@ -365,7 +366,7 @@ function moment(a, s) {
   let r = s % spans.reduce((x, y) => x + y, 0), i = 0;
   while (r >= spans[i]) r -= spans[i++];
   const f = figures.get(a.clips[i]), fps = f.skin.clip.header.fps;
-  if (a.hold) { const top = (f.top ??= lib.peak(f)) / fps; r = r < top ? r : Math.max(top, r - HOLD); }
+  if (a.hold) { const top = (catalog[f.id].hold ?? 0) / fps; r = r < top ? r : Math.max(top, r - HOLD); }
   return { f, frame: Math.min(f.skin.frames - 1, Math.floor(r * fps)) };
 }
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
