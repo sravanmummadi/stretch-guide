@@ -59,18 +59,6 @@
     background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
     overflow: hidden; display: flex; flex-direction: column;
   }
-  .fig {
-    position: relative; display: block; width: 100%; padding: 0; border: 0; background: var(--stage);
-    cursor: pointer; touch-action: pan-y; -webkit-tap-highlight-color: transparent;
-    -webkit-user-select: none; user-select: none;
-  }
-  .fig canvas { display: block; width: 100%; aspect-ratio: 300 / 230; pointer-events: none; }
-  .fig.solid { cursor: grab; }
-  .fig:focus-visible, .sheet button:focus-visible { outline: 3px solid var(--post); outline-offset: -3px; }
-  .fig i {
-    position: absolute; right: 8px; top: 8px; padding: 2px 8px; border-radius: 999px; font: 600 12px/1.5 system-ui, sans-serif;
-    color: var(--muted); background: color-mix(in srgb, var(--panel) 80%, transparent);
-  }
   .body { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
   .top { display: flex; align-items: baseline; gap: 8px; }
   .num { color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -97,29 +85,8 @@
   .rules ul { margin: 0; padding-left: 20px; color: var(--muted); }
   .rules b { color: var(--text); }
 
-  /* ---------- big view ---------- */
-  .sheet {
-    width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0;
-    background: var(--stage); color: var(--text);
-  }
-  .sheet[open] { display: flex; flex-direction: column; }
-  .sheet header { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 16px 16px 8px; }
-  .sheet h2 { margin: 0; font-size: 20px; flex: 1; }
-  .sheet header p { font-size: 14px; }
-  .sheet .stage { flex: 1; min-height: 0; position: relative; }
-  .sheet .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; outline: none; }
-  .sheet .say { position: absolute; inset: 45% 20px auto; margin: 0; text-align: center; color: var(--muted); pointer-events: none; }
-  .sheet footer { padding: 10px 16px calc(14px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); }
-  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  .row + .row, .row + p, p + .row { margin-top: 10px; }
-  .sheet footer p { margin: 0; font-size: 14px; color: var(--muted); }
-  .sheet button {
-    min-height: 40px; padding: 7px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel);
-    color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
-  }
-  .sheet button[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
-  .sheet button.bad[aria-pressed="true"] { background: #d5301a; border-color: #d5301a; color: #fff; }
 </style>
+<link rel="stylesheet" href="v3/cards.css">
 </head>
 <body>
 <header>
@@ -141,24 +108,8 @@
   </div>
 </main>
 
-<dialog class="sheet" id="sheet" aria-labelledby="sheetName">
-  <header>
-    <div style="flex:1"><h2 id="sheetName"></h2><p id="sheetMuscles"></p></div>
-    <button id="sheetClose">Close</button>
-  </header>
-  <div class="stage"><canvas id="sheetCanvas" aria-label="3D figure. Drag to turn, pinch to zoom."></canvas><p class="say" id="sheetSay"></p></div>
-  <footer>
-    <div class="row">
-      <button id="sheetPlay">Pause</button>
-      <button id="sheetSlow" aria-pressed="false">Slow</button>
-      <span class="row" id="sheetClips"></span>
-    </div>
-    <p id="sheetHint" style="margin-top:10px">Common mistakes: tap one to see it, tap again for good form.</p>
-    <div class="row" id="sheetMistakes"></div>
-  </footer>
-</dialog>
-
 <script src="v3/figures2d.js"></script>
+<script src="v3/cards.js"></script>
 <script>
 // ---------- Content ----------
 const DAYS = [
@@ -288,29 +239,18 @@ const CLIPS_BY_NAME = { 'Hammer curl': 'dumbbell-hammer-curl' };             // 
 const CLIP_LABEL = { 'seated-wrist-flexor-stretch': 'Fingers back', 'seated-wrist-extensor-stretch': 'Fingers down' };
 const NOTE = { legSwings: 'front to back' };                                  // what a figure shows when it is only part of the move
 const TURN = { inclineSmith: -0.4, smithBench: -0.4, calfRaise: -0.4 };         // radians, so that the machine doesn't hide the body
-const clipsFor = (name, key) => [CLIPS_BY_NAME[name] ?? CLIPS[key] ?? []].flat();
 
 // ---------- Page ----------
-const $ = id => document.getElementById(id);
-const tabsEl = $('tabs'), contentEl = $('content');
-const HOLD = 4;            // seconds a stretch stays in its end position
-let active = [];           // one entry per card on the page
-let lib = null, figures = null, catalog = {};   // the 3D code, once it has loaded
-let flat = false;          // true when this browser can't show 3D
+const tabsEl = document.getElementById('tabs'), contentEl = document.getElementById('content');
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-
-const started = (async () => {
-  try {
-    const [code, list] = await Promise.all([import('./v3/figures.js'), fetch('v3/data/catalog.json').then(r => r.ok ? r.json() : Promise.reject(r.status))]);
-    catalog = list; lib = code;
-    figures = new code.Figures('v3/data', 'male', id => catalog[id].muscles.map(m => m[1]));
-  } catch (e) { console.warn('3D figures are off:', e); flat = true; }
-})();
+const cards = Cards3D({
+  root: contentEl, sex: 'male', clips: CLIPS, byName: CLIPS_BY_NAME, labels: CLIP_LABEL, notes: NOTE, turn: TURN,
+  drawn: (cv, key, t, kind) => render(cv, ANIMS[key], (t / 1000 / ANIMS[key].dur) % 1, COL[kind]),
+});
 
 function card(item, i, kind) {
-  const [name, dose, cue, key, sides] = item, solid = clipsFor(name, key).length > 0;
-  const canvas = `<canvas data-a="${key}" data-name="${esc(name)}" role="img" aria-label="Animation: ${esc(name)}"></canvas>`;
-  return `<article class="card">${solid ? `<button class="fig solid" aria-label="Open ${esc(name)} in a bigger view">${canvas}${NOTE[key] ? `<i>${NOTE[key]}</i>` : ''}</button>` : `<div class="fig" style="cursor:default">${canvas}<i>2D</i></div>`}
+  const [name, dose, cue, key, sides] = item;
+  return `<article class="card">${cards.figure(name, key)}
     <div class="body"><div class="top"><span class="num">${i + 1}.</span><span class="name">${esc(name)}</span><span class="dose">${esc(dose)}</span></div>
     <p class="cue">${esc(cue)}</p>${kind === 'post' ? `<button class="timer" data-sides="${sides}">▶ Start 30 s</button>` : ''}</div></article>`;
 }
@@ -330,10 +270,7 @@ function show(id) {
     <section class="post"><h2><span>🧊 Post</span> ${day.label} day <small>30 s each · static</small></h2>
       <p class="hint">Ease into the stretch and hold it. The figure shows the position to hold.</p>
       <div class="grid">${day.post.map((it, i) => card(it, i, 'post')).join('')}</div></section>`;
-  active = [...contentEl.querySelectorAll('canvas')].map(cv => {
-    const kind = cv.closest('section').className;
-    return { cv, kind, an: ANIMS[cv.dataset.a], clips: clipsFor(cv.dataset.name, cv.dataset.a), hold: kind === 'post', yaw: TURN[cv.dataset.a] ?? 0, since: 0, start: 0, drawn: 0, shown: '', asked: new Set() };
-  });
+  cards.refresh();
   dayId = day.id;
   history.replaceState(null, '', '#' + day.id + '-' + variant.toLowerCase());
 }
@@ -359,115 +296,6 @@ contentEl.addEventListener('click', e => {
   }, 1000);
 });
 
-// Which clip and frame a card shows `s` seconds after it started. A stretch pauses in its end position.
-function moment(a, s) {
-  const spans = a.clips.map(id => { const f = figures.get(id); return f && f.skin.frames / f.skin.clip.header.fps + (a.hold ? HOLD : 0); });
-  if (spans.some(x => !x)) return null;
-  let r = s % spans.reduce((x, y) => x + y, 0), i = 0;
-  while (r >= spans[i]) r -= spans[i++];
-  const f = figures.get(a.clips[i]), fps = f.skin.clip.header.fps;
-  if (a.hold) { const top = (catalog[f.id].hold ?? 0) / fps; r = r < top ? r : Math.max(top, r - HOLD); }
-  return { f, frame: Math.min(f.skin.frames - 1, Math.floor(r * fps)) };
-}
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
-let lastTidy = 0;
-function tick(t) {
-  requestAnimationFrame(tick);
-  if ($('sheet').open) return;
-  const due = [], near = new Set();
-  for (const a of active) {
-    const r = a.cv.getBoundingClientRect(), seen = r.bottom > 0 && r.top < innerHeight;
-    const solid = a.clips.length && !flat && !a.failed;
-    if (solid && figures && r.bottom > -innerHeight / 2 && r.top < innerHeight * 1.75) for (const id of a.clips) {   // load a little ahead
-      near.add(id);
-      if (figures.get(id) || a.asked.has(id)) continue;
-      a.asked.add(id);
-      figures.loaded(id).then(() => a.asked.delete(id)).catch(e => { if (!a.failed) { console.warn('No 3D for', id, e); a.failed = true; figures.forget(id); } });
-    }
-    if (!seen) { a.since = 0; continue; }
-    a.since ||= t;
-    const m = solid && figures && !figures.lost && moment(a, a.start ? (t - a.start) / 1000 : 0);
-    if (m) { a.start ||= t; due.push([a, m]); }
-    else if (!solid || a.failed || t - a.since > 600) { a.shown = ''; render(a.cv, a.an, (t / 1000 / a.an.dur) % 1, COL[a.kind]); }
-  }
-  // Draw the figures that waited longest, and stop when this screen refresh is used up.
-  due.sort((p, q) => p[0].drawn - q[0].drawn);
-  const from = performance.now();
-  for (const [a, { f, frame }] of due) {
-    const yaw = a.yaw + (calm.matches ? 0 : 0.22 * Math.sin((t - a.start) / 2600));
-    const key = f.id + frame + (a.turning ? yaw : '') + a.cv.clientWidth;
-    if (key === a.shown && !a.hold) continue;
-    if (a.hold && t - a.drawn < 32) continue;
-    figures.draw(a.cv, f, frame, yaw);
-    a.shown = key; a.drawn = t;
-    if (performance.now() - from > 9) break;
-  }
-  if (figures && t - lastTidy > 2000) { lastTidy = t; figures.tidy(near); }
-}
-
-// ---------- Turn a figure on its card, or tap it ----------
-let press = null;
-contentEl.addEventListener('pointerdown', e => {
-  const b = e.target.closest('.solid'); if (!b || e.button) return;
-  press = { a: active.find(a => b.contains(a.cv)), x: e.clientX, yaw: 0, moved: false, id: e.pointerId };
-  press.yaw = press.a.yaw;
-});
-addEventListener('pointermove', e => {
-  if (!press || e.pointerId !== press.id) return;
-  const dx = e.clientX - press.x;
-  if (Math.abs(dx) > 6) { press.moved = press.a.turning = true; }
-  if (press.moved) press.a.yaw = press.yaw - dx * 0.012;
-});
-const letGo = () => { if (press) { press.a.turning = false; const p = press; setTimeout(() => { if (press === p) press = null; }, 80); } };
-addEventListener('pointerup', letGo); addEventListener('pointercancel', letGo);
-contentEl.addEventListener('click', e => {
-  const b = e.target.closest('.solid'); if (!b) return;
-  if (press?.moved) return;                    // it was a turn, not a tap
-  openSheet(active.find(a => b.contains(a.cv)));
-});
-
-// ---------- Big view ----------
-const sheet = $('sheet');
-let player = null, sheetClip = '', mistake = null;
-async function openSheet(a) {
-  await started;
-  if (flat || a.failed) return;
-  sheet.showModal();
-  $('sheetName').textContent = a.cv.dataset.name;
-  if (!player) {
-    const canvas = $('sheetCanvas');
-    try { player = new lib.ExercisePlayer(canvas, { data: 'v3/data', accent: 0xff4f2e }); }
-    catch (e) { console.warn(e); $('sheetSay').textContent = "This browser can't open the big view."; return; }
-  }
-  player.speed = 1; $('sheetSlow').setAttribute('aria-pressed', false);
-  $('sheetClips').replaceChildren(...(a.clips.length > 1 ? a.clips.map(id => chip(CLIP_LABEL[id], () => loadSheet(id), id)) : []));
-  loadSheet(a.clips[0]);
-}
-function chip(text, onclick, id) { const b = document.createElement('button'); b.textContent = text; b.onclick = onclick; b.dataset.id = id; return b; }
-async function loadSheet(id) {
-  sheetClip = id; mistake = null;
-  const { muscles, mistakes } = catalog[id];
-  $('sheetMuscles').textContent = muscles.map(m => m[0]).join(', ');
-  $('sheetMistakes').replaceChildren(...mistakes.map(([mid, region, label]) => {
-    const b = chip(label, () => { mistake = mistake?.id === mid ? null : { id: mid, region }; player.compare(mistake); paintSheet(); }, mid);
-    b.className = 'bad'; return b;
-  }));
-  $('sheetHint').hidden = !mistakes.length;
-  player.play(); paintSheet();
-  $('sheetSay').textContent = 'Loading…';
-  try { if (await player.load(id, 'male', muscles.map(m => m[1])) && sheetClip === id) $('sheetSay').textContent = ''; }
-  catch (e) { if (sheetClip === id && e.name !== 'AbortError') { console.warn(e); $('sheetSay').textContent = "Couldn't load this figure. Check your connection, then close and try again."; } }
-}
-function paintSheet() {
-  for (const b of $('sheetMistakes').children) b.setAttribute('aria-pressed', b.dataset.id === mistake?.id);
-  for (const b of $('sheetClips').children) b.setAttribute('aria-pressed', b.dataset.id === sheetClip);
-  $('sheetPlay').textContent = player.playing ? 'Pause' : 'Play';
-}
-$('sheetClose').onclick = () => sheet.close();
-$('sheetPlay').onclick = () => { if (!player) return; player.playing ? player.pause() : player.play(); paintSheet(); };
-$('sheetSlow').onclick = e => { if (!player) return; const slow = player.speed === 1; player.speed = slow ? 0.4 : 1; e.target.setAttribute('aria-pressed', slow); };
-sheet.addEventListener('close', () => player?.pause());
-
 const ORDER = [['push', 'A'], ['pull', 'A'], ['legs', 'A'], ['push', 'B'], ['pull', 'B'], ['legs', 'B']];
 const nextEl = document.getElementById('next');
 let nextIdx = 2;   // the plan starts at Legs A
@@ -484,7 +312,6 @@ nextEl.addEventListener('click', e => {
 paintNext();
 { const [hid, hv] = location.hash.slice(1).split('-');
   if (hid) { if (hv === 'b') variant = 'B'; show(hid); } else { variant = ORDER[nextIdx][1]; show(ORDER[nextIdx][0]); } }
-requestAnimationFrame(tick);
 </script>
 </body>
 </html>

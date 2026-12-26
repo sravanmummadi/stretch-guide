@@ -6,7 +6,7 @@
 <title>Two-Dumbbell Home Workout</title>
 <style>
   :root {
-    --bg: #101317; --panel: #191e25; --stage: #13171d; --line: #2a313b;
+    --bg: #101317; --panel: #191e25; --stage: #262d37; --line: #2a313b;
     --text: #e9edf2; --muted: #98a3b2;
     --fig: #f2f5f9; --fig-far: #6c7786; --prop: #46505e;
     --pre: #ff8a3d; --main: #5fd08a; --post: #4db5ff;
@@ -56,7 +56,6 @@
     background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
     overflow: hidden; display: flex; flex-direction: column;
   }
-  .card canvas { display: block; width: 100%; aspect-ratio: 300 / 230; background: var(--stage); }
   .body { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
   .top { display: flex; align-items: baseline; gap: 8px; }
   .num { color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -83,11 +82,12 @@
   .rules ul { margin: 0; padding-left: 20px; color: var(--muted); }
   .rules b { color: var(--text); }
 </style>
+<link rel="stylesheet" href="v3/cards.css">
 </head>
 <body>
 <header>
   <h1>Two-Dumbbell Home Workout</h1>
-  <p>Joint-friendly strength for women around 35. You need two dumbbells, some floor space and a sturdy chair. Red shows the muscles being worked or stretched.</p>
+  <p>Joint-friendly strength for women around 35. You need two dumbbells, some floor space and a sturdy chair. Red shows the muscles being worked or stretched. Drag a figure sideways to turn it, or tap it for a bigger view.</p>
 </header>
 <div id="next"></div>
 <nav><div class="tabs" role="tablist" id="tabs"></div></nav>
@@ -108,6 +108,7 @@
   </div>
 </main>
 
+<script src="v3/cards.js"></script>
 <script>
 // ---------- Figure rig ----------
 // Angles are in degrees: 0 = down, 90 = toward the right, 180 = up.
@@ -492,14 +493,28 @@ function render(cv, an, u, accent) {
   if (an.fg) an.fg(G, j);
 }
 
+// ---------- 3D figure per animation ----------
+// Only true matches are listed. A move that is missing here keeps its drawn figure. See v3/README.md.
+const CLIPS = {
+  armCircles: 'arm-circles-front-back', catCow: 'cat-camel', squat: 'bodyweight-squat',
+  gobletSquat: 'dumbbell-goblet-squat', floorPress: 'floor-press', deadBug: 'dead-bug',
+  dbRdl: 'dumbbell-romanian-deadlift', dbShoulderPress: 'standing-dumbbell-overhead-press', reverseLunge: 'dumbbell-reverse-lunge',
+  rearDeltFly: 'dumbbell-rear-delt-fly', curl: 'dumbbell-curl', plankHold: 'front-plank-on-elbows',
+  twoArmRow: 'dumbbell-row-bilateral', lateralRaise: 'dumbbell-lateral-raise', kickback: 'dumbbell-tricep-kickback',
+  birdDog: 'bird-dog', carry: 'dumbbell-farmer-carry', hipFlexor: 'half-kneeling-hip-flexor-rock',
+};
+
 // ---------- Page ----------
 const tabsEl = document.getElementById('tabs'), contentEl = document.getElementById('content');
-let active = [];   // [{cv, an, accent}]
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const cards = Cards3D({
+  root: contentEl, sex: 'female', clips: CLIPS,
+  drawn: (cv, key, t, kind) => render(cv, ANIMS[key], (t / 1000 / ANIMS[key].dur) % 1, COL[kind]),
+});
 
 function card(item, i, kind) {
   const [name, dose, cue, key, sides] = item;
-  return `<article class="card"><canvas data-a="${key}" role="img" aria-label="Animation: ${esc(name)}"></canvas>
+  return `<article class="card">${cards.figure(name, key)}
     <div class="body"><div class="top"><span class="num">${i + 1}.</span><span class="name">${esc(name)}</span><span class="dose">${esc(dose)}</span></div>
     <p class="cue">${esc(cue)}</p>${kind === 'post' ? `<button class="timer" data-sides="${sides}">▶ Start 30 s</button>` : ''}</div></article>`;
 }
@@ -517,7 +532,7 @@ function show(id) {
     <section class="post"><h2><span>🧊 Cool-down</span> ${day.label} <small>30 s each · static</small></h2>
       <p class="hint">Ease into the stretch and hold it. The figure shows the position to hold.</p>
       <div class="grid">${day.post.map((it, i) => card(it, i, 'post')).join('')}</div></section>`;
-  active = [...contentEl.querySelectorAll('canvas')].map(cv => ({ cv, an: ANIMS[cv.dataset.a], kind: cv.closest('section').className }));
+  cards.refresh();
   history.replaceState(null, '', '#' + day.id);
 }
 tabsEl.innerHTML = DAYS.map(d => `<button role="tab" data-id="${d.id}">${d.label}</button>`).join('');
@@ -541,14 +556,6 @@ contentEl.addEventListener('click', e => {
   }, 1000);
 });
 
-function tick(t) {
-  for (const a of active) {
-    const r = a.cv.getBoundingClientRect();
-    if (r.bottom < 0 || r.top > innerHeight) continue;
-    render(a.cv, a.an, (t / 1000 / a.an.dur) % 1, COL[a.kind]);
-  }
-  requestAnimationFrame(tick);
-}
 const nextEl = document.getElementById('next');
 let nextIdx = 0;
 try { nextIdx = (+localStorage.getItem('homeNextIdx') || 0) % DAYS.length; } catch {}
@@ -562,7 +569,6 @@ nextEl.addEventListener('click', e => {
 });
 paintNext();
 show(location.hash.slice(1) || DAYS[nextIdx].id);
-requestAnimationFrame(tick);
 </script>
 </body>
 </html>

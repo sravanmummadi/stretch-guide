@@ -1,0 +1,37 @@
+/* The 3D figures on the cards, and the big view. Used by v3.html and home.html, which set the colours. */
+.fig {
+  position: relative; display: block; width: 100%; padding: 0; border: 0; background: var(--stage);
+  cursor: pointer; touch-action: pan-y; -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none; user-select: none;
+}
+.fig canvas { display: block; width: 100%; aspect-ratio: 300 / 230; pointer-events: none; background: none; }
+.fig.solid { cursor: grab; }
+.fig.still { cursor: default; }
+.fig:focus-visible, .sheet button:focus-visible { outline: 3px solid var(--post); outline-offset: -3px; }
+.fig i {
+  position: absolute; right: 8px; top: 8px; padding: 2px 8px; border-radius: 999px; font: 600 12px/1.5 system-ui, sans-serif;
+  color: var(--muted); background: color-mix(in srgb, var(--panel) 80%, transparent);
+}
+
+/* ---------- big view ---------- */
+.sheet {
+  width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0;
+  background: var(--stage); color: var(--text);
+}
+.sheet[open] { display: flex; flex-direction: column; }
+.sheet header { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 16px 16px 8px; }
+.sheet h2 { margin: 0; font-size: 20px; flex: 1; }
+.sheet header p { font-size: 14px; }
+.sheet .stage { flex: 1; min-height: 0; position: relative; }
+.sheet .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; outline: none; }
+.sheet .say { position: absolute; inset: 45% 20px auto; margin: 0; text-align: center; color: var(--muted); pointer-events: none; }
+.sheet footer { padding: 10px 16px calc(14px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.row + .row, .row + p, p + .row { margin-top: 10px; }
+.sheet footer p { margin: 0; font-size: 14px; color: var(--muted); }
+.sheet button {
+  min-height: 40px; padding: 7px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel);
+  color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.sheet button[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+.sheet button.bad[aria-pressed="true"] { background: #d5301a; border-color: #d5301a; color: #fff; }
